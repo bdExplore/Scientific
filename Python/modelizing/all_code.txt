@@ -1,0 +1,3838 @@
+======================================================================
+СБОРКА ФАЙЛОВ .m — 46 шт.
+Корневая папка: /Users/bogda/Downloads/ac_project_bath
+======================================================================
+
+ОГЛАВЛЕНИЕ:
+    1. CoefIntegrationPiecewise.m
+    2. CoordinatesToDistanceFCC.m
+    3. DrawDomainGeneric.m
+    4. GetDirs.m
+    5. GetDirsOrFiles.m
+    6. GetFiles.m
+    7. HydroLoadRAMS.m
+    8. LaunchRAMS_tone_2000_eddy.m
+    9. LayersLoadRAMS.m
+   10. LoadConfigRAMS.m
+   11. MGV_new.m
+   12. MPFindDsc.m
+   13. MediaParamsToVectors.m
+   14. ModalStructureAnalysis.m
+   15. ModeDecomposition.m
+   16. ModesAttCoeffs.m
+   17. ModesDecomp_Launcher.m
+   18. ModesGroupVelocities.m
+   19. ParseParams.m
+   20. PlotResults.m
+   21. ReadParams.m
+   22. ReadRamsBinary.m
+   23. RunModel.m
+   24. RunModelPulse.m
+   25. SortByValue.m
+   26. WriteRAMSIn.m
+   27. ac_modes.m
+   28. ac_modesr.m
+   29. acmod_d2h2ng.m
+   30. ampl_alpha.m
+   31. bath_profiles_rendering.m
+   32. breeze/bath_hydr_making.m
+   33. breeze/hydrology/GetDirsOrFiles.m
+   34. breeze/hydrology/GetFiles.m
+   35. breeze/hydrology/SortByValue.m
+   36. breeze/hydrology/TEST_vgr_Schultz.m
+   37. breeze/hydrology/Track_modes_mgv_full.m
+   38. breeze/hydrology/vg_shelf.m
+   39. breeze/hydrology/vg_shelf_sing.m
+   40. effective_VGM.m
+   41. filesearch.m
+   42. odeo3.m
+   43. old_MPFindDsc.m
+   44. sig_test.m
+   45. tl_comparison.m
+   46. vgm_comparison.m
+
+
+
+======================================================================
+ФАЙЛ: CoefIntegrationPiecewise.m
+======================================================================
+
+function IntRes = CoefIntegrationPiecewise(ziDsc, M1yz, M2zj, dz)
+
+% computation of an integral of the type \int \alpha\phi_i dz,
+% where \alpha is a coefficient, which may depend on y and z (M1yz), say \gamma, \nu, etc
+% and \phi is some expression consisting of normal modes and their
+% derivatives, which depends on z and j (mode number). M1 is given as an
+% array ny x nz, M2 as nz x nm. ziDsc contains indices of discontinuities
+% in z.
+
+
+if ~isempty(ziDsc)
+    if ziDsc(1)>1
+        ziDscNoSurface = ziDsc;
+    else
+        ziDscNoSurface(1:length(ziDsc)-1) = ziDsc(2:end);
+    end;
+    
+    % IntRes = dz*(  M1yz*M2zj - 0.5*M1yz(:,1)*M2zj(1,:) - 0.5*M1yz(:,end)*M2zj(end,:)+...
+    %     0.5*M1yz(:,ziDscNoSurface)*M2zj(ziDscNoSurface,:) - 0.5*M1yz(:,ziDscNoSurface-1)*M2zj(ziDscNoSurface-1,:)   );
+    
+    IntRes = dz*(  M1yz*M2zj - 0.5*M1yz(:,1)*M2zj(1,:) - 0.5*M1yz(:,end)*M2zj(end,:)-...
+        0.5*M1yz(:,ziDscNoSurface)*M2zj(ziDscNoSurface,:) + 0.5*M1yz(:,ziDscNoSurface-1)*M2zj(ziDscNoSurface-1,:)   );
+else
+    IntRes = dz*(  M1yz*M2zj - 0.5*M1yz(:,1)*M2zj(1,:) - 0.5*M1yz(:,end)*M2zj(end,:));
+end;
+
+======================================================================
+ФАЙЛ: CoordinatesToDistanceFCC.m
+======================================================================
+
+function Dists = CoordinatesToDistanceFCC(coordDeg1,COORDDeg2)
+
+% mean latitude
+
+phim = (pi/180)*( COORDDeg2(:,2) + coordDeg1(1,2) )/2;
+
+% delta lat, delta long
+
+dphi =   ( COORDDeg2(:,2) - coordDeg1(1,2) );
+dlamb =  ( COORDDeg2(:,1) - coordDeg1(1,1) );
+
+% FCC ellipsoid proj. to plane formula
+
+K1 = 111.13209 - 0.56605*cos(2*phim) + 0.00120*cos(4*phim);
+K2 = 111.41513*cos(phim) - 0.09455*cos(3*phim) + 0.00012*cos(5*phim);
+
+
+Dists = sqrt( (K1.*dphi).^2+(K2.*dlamb).^2 );
+    
+
+
+======================================================================
+ФАЙЛ: DrawDomainGeneric.m
+======================================================================
+
+clear variables;
+close all;
+set(0, 'DefaultAxesFontSize', 20, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 20, 'DefaultTextFontName', 'Arial'); 
+
+x = 1:1:2000;
+z = -10:0.2:60;
+%b = 40 - 20*0.001*x-15*exp( -(x-300).^2/(100^2));
+
+b(1:2000) = -0.02*(x-1000)+30;
+b(1:1000)=30;
+b = b - 15*exp( -(x-700).^2/10000 );
+
+b1 = 50 - 5*0.001*x;
+
+zZ = repmat(z,length(x),1);
+bB = repmat(b',1,length(z));
+bB1 = repmat(b1',1,length(z));
+
+
+pP = 0.8*ones(length(x),length(z));
+pP(zZ<0) = 0.95;
+pP(zZ>=bB) = 0.6;
+pP(zZ>=bB1) = 0.3;
+
+hF1 = figure;
+%subplot(2,4,[1 2 3]);
+imagesc(x,z,pP');
+colormap('gray');
+caxis([0,1])
+colorbar;
+hold on;
+plot(x,b,'linewidth',2,'color','black');
+plot(x,b1,'linewidth',1,'color','black');
+plot(x,0*x,'linewidth',1,'color','black');
+plot(x,55+0*x,'linewidth',1,'color','black','linestyle','--');
+
+plot([10],[5],'MarkerEdgeColor',[0 0 0],'MarkerSize',30,...
+	'Marker','o',...
+	'LineWidth',2,...
+	'Color',[0 0 0]);
+plot([10],[5],'MarkerEdgeColor',[0 0 0],'MarkerSize',20,...
+	'Marker','o',...
+	'LineWidth',2,...
+	'Color',[0 0 0]);
+plot([10],[5],'MarkerEdgeColor',[0 0 0],'MarkerSize',10,...
+	'Marker','o',...
+	'LineWidth',2,...
+	'Color',[0 0 0]);
+plot([10],[5],'MarkerFaceColor',[0 0 0],'MarkerSize',6,...
+	'Marker','o',...
+	'LineWidth',2,...
+	'Color','black');
+%plot([1000],[10],'linewidth',1,'color','black','Marker','square','MarkerFaceColor',[0 0 0],'MarkerSize',10);
+% plot([1500],[10],'linewidth',1,'color','black','Marker','square','MarkerFaceColor',[0 0 0],'MarkerSize',10);
+% plot([500],[10],'linewidth',1,'color','black','Marker','square','MarkerFaceColor',[0 0 0],'MarkerSize',10);
+% plot([2000],[10],'linewidth',1,'color','black','Marker','square','MarkerFaceColor',[0 0 0],'MarkerSize',10);
+%plot(x,55+0*x,'linewidth',1,'color','black','linestyle','-.');
+%plot(100+0*z,z,'linewidth',1,'color','black','linestyle','-.');
+%plot(2000+0*z,z,'linewidth',1,'color','black','linestyle','-.');
+%axis off;
+
+set(gca,'YTick',[0]);
+set(gca,'YTickLabel',[0]);
+set(gca,'XTick',[0]);
+set(gca,'XTickLabel',[0]);
+xlabel('r, km');
+ylabel('z, km');
+
+
+
+annotation(hF1,'textbox',...
+	[0.50 0.27 0.2 0.1],...
+	'String',{'z = H(r)'},...
+	'LineStyle','none');
+
+
+annotation(hF1,'textbox',...
+	[0.50 0.47 0.2 0.1],...
+	'String',{'z = h(r)'},...
+	'LineStyle','none');
+
+
+
+
+annotation(hF1,'textbox',...
+	[0.2 0.67 0.2 0.1],...
+	'String',{'c_1, \rho_1'},...
+	'LineStyle','none');
+
+
+annotation(hF1,'textbox',...
+	[0.2 0.27 0.2 0.1],...
+	'String',{'c_2, \rho_2'},...
+	'LineStyle','none');
+
+
+% 
+% annotation(hF1,'textbox',...
+% 	[0.13 0.65 0.2 0.1],...
+% 	'String',{'r = r_{0}'},...
+% 	'LineStyle','none');
+% 
+% annotation(hF1,'textbox',...
+% 	[0.50 0.13 0.2 0.1],...
+% 	'String',{'z = z_{max}'},...
+% 	'LineStyle','none');
+
+% annotation(hF1,'textbox',...
+% 	[0.50 0.8 0.2 0.1],...
+% 	'String',{'1'},...
+% 	'LineStyle','none');
+% 
+% annotation(hF1,'textbox',...
+% 	[0.50 0.60 0.2 0.1],...
+% 	'String',{'2'},...
+% 	'LineStyle','none');
+% 
+% annotation(hF1,'textbox',...
+% 	[0.50 0.35 0.2 0.1],...
+% 	'String',{'3'},...
+% 	'LineStyle','none');
+% 
+% annotation(hF1,'textbox',...
+% 	[0.50 0.20 0.2 0.1],...
+% 	'String',{'4'},...
+% 	'LineStyle','none');
+
+
+set(hF1,'OuterPosition',[0 150 1000 600]);
+set(hF1,'Color', 'white');
+export_fig('domain.tiff', '-tiff','-a1','-zbuffer',hF1);
+
+
+
+
+
+======================================================================
+ФАЙЛ: GetDirs.m
+======================================================================
+
+function outputDir = GetDirs(inputDirs, prefix, sortOrder)
+%GETDIRS Получить список папок с возможностью сортировки по значению
+
+%% Initialization
+	if(nargin==1)
+		sortOrder='ASC';
+		prefix='';
+		sortByValue=0;
+	elseif(nargin==2)
+		sortOrder='ASC';
+		sortByValue=1;
+	elseif(nargin==3)
+		sortByValue=1;
+	else
+		error('unsupported numbers of input arguments');
+	end
+	
+%% Execute
+	outputDir = GetDirsOrFiles(inputDirs, 1, sortByValue, prefix, sortOrder);		
+end
+
+
+
+======================================================================
+ФАЙЛ: GetDirsOrFiles.m
+======================================================================
+
+function outputDir = GetDirsOrFiles(inputDirs, isdir, sortByValue, prefix, sortOrder)
+%GETDIRSORFILES Получить список файлов или папок с возможностью сортровки по значению
+% Пример использования GetDirs('c:\test\','DESC','F');
+% будут считаны все подпапки из папки 'c:\test\'. У этих папок будут удалены
+% все вхождения символа 'F' и затем будет отсортированный список по
+% убыванию.
+% Если необходимо просто считать папки без системных папок '.' '..'
+% используйте функцию без 2го и 3го параметров.
+% Первым параметром может быть как строка с указанием папки так и массив
+% структур типа dir
+
+%% Iniitialization
+	if(strcmp(sortOrder,'ASC')||strcmp(sortOrder,'ascend'))
+		sortOrder='ascend';
+	elseif(strcmp(sortOrder,'DESC')||strcmp(sortOrder,'descend'))
+		sortOrder='descend';
+	elseif(isempty(sortOrder))
+		sortOrder='ascend';
+	else
+		error(['second argument can has only ''ASC'', ''ascend'',''DESC''',...
+			' or ''descend'' values. Or let it empty']);
+	end
+
+	if(ischar(inputDirs))
+		inputDirs=dir(inputDirs);
+	elseif(~isstruct(inputDirs))
+		error('first input argument must be a string or a struct');
+	end
+
+	if(~isempty(prefix) && ~ischar(prefix))
+		error('third argument must be a string');
+	end
+
+%% Get values
+	values={};
+	indexes=[];
+	if(isdir)
+		for kk = 1:length(inputDirs);
+			if(inputDirs(kk).isdir && ~strcmp(inputDirs(kk).name,'.')...
+					&& ~strcmp(inputDirs(kk).name,'..'))
+				values{end+1}=inputDirs(kk).name;
+				indexes=[indexes, kk];
+			end
+		end
+	else
+		for kk = 1:length(inputDirs);
+			if(~inputDirs(kk).isdir && ~strcmp(inputDirs(kk).name,'.')...
+					&& ~strcmp(inputDirs(kk).name,'..'))
+				values{end+1}=inputDirs(kk).name;
+				indexes=[indexes, kk];
+			end
+		end
+	end
+
+%% Sorting
+	outputDir=[];
+	if(~sortByValue)
+		for kk = 1:length(indexes)
+			outputDir = [outputDir inputDirs(indexes(kk))];
+		end
+	else
+		[val, ind] =SortByValue(values,prefix,sortOrder);
+		for kk = 1:length(values)
+			outputDir = [outputDir inputDirs(indexes(ind(kk)))];
+		end
+	end
+end
+
+
+
+======================================================================
+ФАЙЛ: GetFiles.m
+======================================================================
+
+function outputDir = GetFiles(inputDirs, prefix, sortOrder)
+%GETFILES Получить список файлов с возможностью сортировки по значению
+
+%% Initialization
+	if(nargin==1)
+		sortOrder='ASC';
+		prefix='';
+		sortByValue=0;
+	elseif(nargin==2)
+		sortOrder='ASC';
+		sortByValue=1;
+	elseif(nargin==3)
+		sortByValue=1;
+	else
+		error('unsupported numbers of input arguments');
+	end
+	
+%% Execute
+	outputDir = GetDirsOrFiles(inputDirs, 0, sortByValue, prefix, sortOrder);
+end
+
+
+
+======================================================================
+ФАЙЛ: HydroLoadRAMS.m
+======================================================================
+
+function cw = HydroLoadRAMS(pFolder,dzHydr,drProf,varargin)
+
+% cw = HydroLoadRAMS(pFolder,dzHydr,drProf);
+% cw = HydroLoadRAMS(pFolder,dzHydr,drProf,rmax);
+
+
+
+fHydrList = '*.hydr';
+fHydrList = GetFiles([pFolder,fHydrList],'','ASC');
+nHydr = length(fHydrList);
+
+
+zMax = 0;
+rHydr(1:nHydr) = 0;
+
+for ii=1:nHydr
+    
+    tmp = textscan(fHydrList(ii).name,'%f.hydr');
+    rHydr(ii) = tmp{1};
+    
+    Hydr = dlmread([pFolder fHydrList(ii).name]);
+    zMax = max(zMax, Hydr(end,1));
+end;
+
+% special case 1: zMax == 0 -> constant ss in water
+% special case 2: length(rHydr) == 1 -> constant profile along the track 
+
+zHydr = (0:dzHydr:zMax).';
+nz = length(zHydr);
+
+if nargin > 3
+    nProf = fix(varargin{1}/drProf)+1;
+else
+    nProf = fix(rHydr(nHydr)/drProf)+1;
+end;
+
+
+
+cw(1:nz,1:nProf) = 0;
+
+Hydr = dlmread([pFolder fHydrList(1).name]);
+cProf = interp1(Hydr(:,1),Hydr(:,2),zHydr,'linear','extrap');
+iProfE = 1;
+
+
+for ii=2:nHydr
+    cProfPrev = cProf;
+    iProfB = ceil(rHydr(ii-1)/drProf)+1;           
+    iProfE = floor(rHydr(ii)/drProf)+1;
+    Hydr = dlmread([pFolder fHydrList(ii).name]);
+    cProf = interp1(Hydr(:,1),Hydr(:,2),zHydr,'linear','extrap');
+       
+    
+    cw(1:nz,iProfB:iProfE) = interp1([rHydr(ii-1); rHydr(ii)], [cProfPrev.'; cProf.'], drProf*(iProfB-1:iProfE-1).').';    
+    
+    if (ii==2) && (iProfB>1)
+        cw(1:nz,1:iProfB-1) = repmat(cw(1:nz,iProfB),1,iProfB-1);
+    end;
+    
+end;
+
+
+cw(1:nz,iProfE:nProf) = repmat(cProf,1,nProf-iProfE+1);
+
+
+======================================================================
+ФАЙЛ: LaunchRAMS_tone_2000_eddy.m
+======================================================================
+
+close all;
+clear variables;
+clc;
+
+pFolder = 'breeze/';
+
+RunModel(pFolder);
+
+[aFieldTL, range, depth] = PlotResults(pFolder);
+ 
+pAx = get(gca,'Position');
+    
+
+======================================================================
+ФАЙЛ: LayersLoadRAMS.m
+======================================================================
+
+function bLayers = LayersLoadRAMS(pFolder,drProf,rmax)
+
+tmp = dlmread([pFolder 'layers.txt']);
+rProfIn = tmp(1,:);
+
+
+bLayersIn = tmp(2:end,:);
+nLayers = size(bLayersIn,1);
+
+
+nProf = fix(rmax/drProf)+1;
+
+
+
+bLayers(1:nLayers,1:nProf) = interp1(rProfIn.', bLayersIn.' , drProf*(0:nProf-1).','linear','extrap').';    
+
+======================================================================
+ФАЙЛ: LoadConfigRAMS.m
+======================================================================
+
+function RamsData = LoadConfigRAMS(pFolder)
+
+%% Loading main parameters
+
+parSet = squeeze(struct2cell(ParseParams([pFolder 'MainRAMS.txt'])));
+
+
+RamsData.freq = str2double(parSet(2,strcmp(parSet(1,:),'freq')));
+RamsData.zs = str2double(parSet(2,strcmp(parSet(1,:),'zs')));
+RamsData.zr = str2double(parSet(2,strcmp(parSet(1,:),'zr')));
+RamsData.rmax = str2double(parSet(2,strcmp(parSet(1,:),'rmax')));
+RamsData.dr = str2double(parSet(2,strcmp(parSet(1,:),'dr')));
+RamsData.ndr = fix(str2double(parSet(2,strcmp(parSet(1,:),'ndr'))));
+RamsData.zmax = str2double(parSet(2,strcmp(parSet(1,:),'zmax')));
+RamsData.dz = str2double(parSet(2,strcmp(parSet(1,:),'dz')));
+RamsData.ndz = fix(str2double(parSet(2,strcmp(parSet(1,:),'ndz'))));
+RamsData.zmplt = str2double(parSet(2,strcmp(parSet(1,:),'zmplt')));
+RamsData.c0 = str2double(parSet(2,strcmp(parSet(1,:),'c0')));
+RamsData.np = fix(str2double(parSet(2,strcmp(parSet(1,:),'np'))));
+RamsData.drProf = fix(str2double(parSet(2,strcmp(parSet(1,:),'drProf'))));
+RamsData.dzHydr = 2;
+RamsData.aModel = parSet(2,strcmp(parSet(1,:),'aModel'));
+
+dz = RamsData.dz;
+drProf = RamsData.drProf;
+dr = RamsData.dr;
+
+save('Params.mat', 'dz', 'dr', 'drProf');
+
+%% Various media parameters: bottom, hydrology, bathymetry
+
+% bathymetry
+
+RamsData.bath = dlmread([pFolder 'bath.txt']);
+
+% geoacoustic parameters of the bottom
+
+bData = importdata([pFolder 'bottom.txt']);
+RamsData.bParams = bData.data(:,2:6);
+
+% hydrology & bottom layers 
+
+% if the file layers.txt exists, then profiles are constructed up to rmax
+% if not, profiles are constructed up to the last hydrology profile
+% the number of profiles corresponds to the cw size
+% if bLayers has 1 column, then it is used for all profiles
+
+if exist([pFolder 'layers.txt'],'file')
+    RamsData.cw = HydroLoadRAMS([pFolder 'hydrology/'],RamsData.dzHydr, RamsData.drProf,RamsData.rmax);
+    RamsData.bLayers = LayersLoadRAMS(pFolder, RamsData.drProf,RamsData.rmax);    
+else
+    RamsData.cw = HydroLoadRAMS([pFolder 'hydrology/'],RamsData.dzHydr, RamsData.drProf);
+    RamsData.bLayers = bData.data(:,1);
+end;
+
+
+
+======================================================================
+ФАЙЛ: MGV_new.m
+======================================================================
+
+close all;
+clear variables;
+clc;
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+
+R = 200000;
+rstep = 7400;
+size_hydr = R/rstep;
+freq = 400;
+
+cw = 1500;
+cb =  2000;
+
+rhow = 1;
+rhob = 2;
+
+dz0 = 1.0;
+opts.nmod = 50;
+opts.Hb = cb + 500;
+opts.Ngr = 3;
+opts.Tgr = 3;
+
+VGM = zeros(opts.nmod,size_hydr + 1);
+
+format long;
+
+for ii = 0:size_hydr
+
+MP.HydrologyData = load([ int2str(ii*rstep) '.hydr' ]);
+MP.LayersData = [[0    cw  cw  rhow    rhow]; 
+                [MP.HydrologyData(end,2) cw  cb  rhow    rhob] ];
+
+[wnum, wmode] = ac_modesr(dz0,MP,freq,opts);
+
+z = dz0*(0:size(wmode,1)-1);
+nmod = length(wnum);
+omeg = 2*pi*freq;
+    
+dz = z(2) - z(1);
+nM = length(wnum);
+nz = length(z);
+
+[ziDsc, c, d] = MediaParamsToVectors(z,MP);
+imgv = omeg*CoefIntegrationPiecewise(ziDsc, 1./( d.*(c.^2) ), wmode.^2, dz)./wnum;
+
+VGM(:,ii + 1) = 1./imgv;
+disp(['Iteration ' num2str(ii) ' of ' num2str(size_hydr) ]);
+
+end;
+
+save(['Breeze5_' int2str(freq) 'Hz'], VGM);
+
+======================================================================
+ФАЙЛ: MPFindDsc.m
+======================================================================
+
+function dscDepths = MPFindDsc(MP)
+
+
+
+if isstruct(MP)
+    MediaParams = MP.LayersData;
+else
+    MediaParams = MP;
+end;
+
+
+dscTol = 0.005;
+
+nMP = length(MediaParams(:,1));
+ddepths(1:nMP) = MediaParams(1:nMP,1);
+cm(1:nMP) = MediaParams(1:nMP,2);
+cp(1:nMP) = MediaParams(1:nMP,3);
+dm(1:nMP) = MediaParams(1:nMP,4);
+dp(1:nMP) = MediaParams(1:nMP,5);
+
+isDsc = ( (abs(cm-cp)>dscTol*cm) | (abs(dm-dp)>dscTol*dm) );
+dscDepths = ddepths(isDsc);
+
+
+
+======================================================================
+ФАЙЛ: MediaParamsToVectors.m
+======================================================================
+
+function [ziDsc, varargout] = MediaParamsToVectors(z,MediaParams)
+
+%syntax1: ziDsc = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities
+
+%syntax2: [ziDsc, c, d] = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities, sound speed and density vectors
+%(possibly having finite jumps at z in ziDsc)
+
+%syntax3: [ziDsc, c, d, h0] = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities, sound speed and density vectors
+%(possibly having finite jumps at z in ziDsc) and interface depths h0
+
+nz = length(z);
+dz = z(2) - z(1);
+
+h0 = MPFindDsc(MediaParams);
+ziDsc = round(h0/dz)+1;
+
+
+if isstruct(MediaParams)
+    LayersData = MediaParams.LayersData;
+else
+    LayersData = MediaParams;
+end;
+
+
+nDsc = length(LayersData(:,1));
+ziParams(1:nDsc) = round(LayersData(1:nDsc,1)/dz)+1;
+ddepths(1:nDsc) = LayersData(1:nDsc,1);
+cm(1:nDsc) = LayersData(1:nDsc,2);
+cp(1:nDsc) = LayersData(1:nDsc,3);
+dm(1:nDsc) = LayersData(1:nDsc,4);
+dp(1:nDsc) = LayersData(1:nDsc,5);
+
+%% constructing sound speed profile
+
+if nargout>1
+c(1:nz)=cm(1);
+
+for ii=2:nDsc
+    if ziParams(ii-1)~=ziParams(ii)
+        c(ziParams(ii-1):ziParams(ii))=interp1([ddepths(ii-1), ddepths(ii)],...
+            [cp(ii-1), cm(ii)],z(ziParams(ii-1):ziParams(ii)),'linear','extrap');
+    else
+        c(ziParams(ii)) = cp(ii);
+    end;
+end;
+
+c(ziParams(nDsc):end)=LayersData(nDsc,3);
+
+if isstruct(MediaParams)
+    if isfield(MediaParams,'HydrologyData')
+        if nDsc > 1
+            if ziParams(2) > 1
+                c(1:ziParams(2)) = interp1(MediaParams.HydrologyData(:,1),MediaParams.HydrologyData(:,2),z(1:ziParams(2)),'linear','extrap');
+                %???cm(2) = c(ziParams(2));
+                c(ziParams(2)) = cp(2);
+            end;
+        else
+            c = interp1(MediaParams.HydrologyData(:,1),MediaParams.HydrologyData(:,2),z,'linear','extrap');
+        end;
+    end;
+end;
+
+    varargout{1} = c;
+end;
+
+
+%% constructing density profile
+
+if nargout>2
+    
+    d(1:nz)=dm(1);
+    
+    for ii=2:nDsc
+        if ziParams(ii-1)~=ziParams(ii)
+            d(ziParams(ii-1):ziParams(ii))=interp1([ddepths(ii-1), ddepths(ii)],...
+                [dp(ii-1), dm(ii)],z(ziParams(ii-1):ziParams(ii)),'linear','extrap');
+        else
+            d(ziParams(ii)) = dp(ii);
+        end;
+    end;
+    
+    d(ziParams(nDsc):end)=LayersData(nDsc,5);
+   
+    varargout{2} = d;
+end;
+
+%% constructing attenuation profile
+
+if nargout>3
+    attm(1:nDsc) = LayersData(1:nDsc,6);
+    attp(1:nDsc) = LayersData(1:nDsc,7);
+    
+    att(1:nz)=attm(1);
+    
+    for ii=2:nDsc
+        if ziParams(ii-1)~=ziParams(ii)
+            att(ziParams(ii-1):ziParams(ii))=interp1([ddepths(ii-1), ddepths(ii)],...
+                [attp(ii-1), attm(ii)],z(ziParams(ii-1):ziParams(ii)),'linear','extrap');
+        else
+            att(ziParams(ii)) = attp(ii);
+        end;
+        
+    end;
+    
+
+    att(ziParams(nDsc):end)=LayersData(nDsc,7);
+    varargout{3} = att;
+end;
+
+%% depths
+
+if nargout>4
+    varargout{4} = h0;
+end;
+
+======================================================================
+ФАЙЛ: ModalStructureAnalysis.m
+======================================================================
+
+function [mAmpl, mgv_ptb, mgv_fd, grAngles, Epercentil, nmmax, EpercentilZ] = ModalStructureAnalysis(pFolder,rranges,nmmax)
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial');
+
+
+tlDat = dlmread([pFolder 'results/' 'tl.nLine.Txt']);
+
+bottom(:,1) = tlDat(:,1);
+bottom(:,2) = tlDat(:,end);
+
+
+[aFieldTL, dr, dz, aFieldP] = ReadRamsBinary([pFolder 'results/']);
+
+nr = size(aFieldTL,2);
+nz = size(aFieldTL,1);
+nrr = length(rranges);
+
+
+r = (0:nr-1)*dr;
+z = (0:nz-1)*dz;
+
+hr = interp1(bottom(:,1),bottom(:,2),r);
+hrr = interp1(bottom(:,1),bottom(:,2),rranges);
+
+aFieldPrr(1:nrr,1:nz) = interp1(r,aFieldP.', rranges );
+
+figure;
+hold all;
+for ii = 1:nrr
+    plot(abs(aFieldPrr(ii,1:nz)),z,'linewidth',1.5);
+end;
+grid on;
+ylabel('z, m');
+xlabel('|P(z)|, Pa');
+set(gca,'YDir','reverse');
+
+
+%% modal decomposition
+
+RamsData = LoadConfigRAMS(pFolder);
+
+% !to change: bathData(end,2) = last bath. point
+% only 1 bottom layer included
+
+cw = 1450;
+rhow = 1;
+
+MP.LayersData = [[0 cw cw rhow rhow 0 0]; [RamsData.bath(end,2) cw RamsData.bParams(2,1) rhow RamsData.bParams(2,3) 0 0] ];
+
+% for this case we only take the first hydro file, i.e. the ssp profile is
+% the same for all "r" up to 70 km.
+
+hydrFolder = [pFolder 'hydrology/'];
+fHydrList = '*.hydr';
+fHydrList = GetFiles([hydrFolder,fHydrList],'','ASC');
+MP.HydrologyData = dlmread([hydrFolder fHydrList(end).name]);
+
+cz = MP.HydrologyData;
+
+opts.nmod = -1;
+opts.Ngr = 3;
+opts.Tgr = 3;
+
+freq = RamsData.freq;
+
+
+
+mAmpl(1:nrr,1:nmmax) = 0;
+
+grAngles(1:nrr,1:nmmax) = 0;
+
+mgv_ptb(1:nrr,1:nmmax) = 0;
+mgv_fd(1:nrr,1:nmmax) = 0;
+
+Epercentil(1:nrr,1:nmmax) = 0;
+
+EpercentilZ(1:nrr,1:nz) = 0;
+
+Eint(1:nrr) = 0;
+
+for ii = 1:nrr
+    disp('Processing range r=');
+    disp(rranges(ii));
+    
+    MP.LayersData(2,1) = hrr(ii);
+    
+    if hrr(ii) <= 400;
+        % shallow-water regime
+        opts.Hb = hrr(ii)*6;
+        dz0 = 0.5;
+    else
+        % deep-water regime
+        opts.Hb = RamsData.zmax;
+        dz0 = 2;
+    end;
+    
+    [wnum, wmode] = ac_modesr(dz0,MP,freq,opts);
+    %disp(wnum.');
+    
+    nzm = size(wmode,1);
+    zm = dz0*(0:nzm-1);
+    %nmc = size(wmode,2);
+    
+    nmc = length(wnum);
+    
+    wmode = wmode(:,1:nmc);
+    
+    wmode_g = interp1(zm,wmode,z,'linear','extrap');
+    
+    % inverse density for the scalar product
+    
+    gamma(1:nz) = 1;
+    izb = find(z>=hrr(ii),1,'first');
+    gamma(izb:nz) = 1/RamsData.bParams(2,3);
+    
+    iczh = find(cz(:,1)>=hrr(ii),1,'first');
+    cmin = min(cz(1:iczh,2));
+    kmax = 2*pi*freq/cmin;
+    
+    grAngles(ii,1:nmc) = 180*acos(wnum/kmax)/pi;
+    
+    mgv_ptb(ii,1:nmc) = ModesGroupVelocities(zm,freq,wnum,wmode,MP);
+    
+    df = 0.5;
+    [wnum1, ~] = ac_modesr(dz0,MP,freq+df,opts);
+    
+    mgv_fd(ii,1:nmc) = 2*pi*df./(  wnum1(1:nmc) - wnum(1:nmc)  );
+    
+    % computing amplitudes via gamma-weighted scalar product
+    
+    Eint(ii) = dz*abs((aFieldPrr(ii,1:nz).*gamma)*( aFieldPrr(ii,1:nz)' ));
+    
+    mAmpl(ii,1:nmc) = (aFieldPrr(ii,1:nz).*gamma)*wmode_g(:,1:nmc)*dz;
+    
+    Eperc = 0;
+    for jj = 1:nmc
+        Eperc = Eperc + abs(mAmpl(ii,jj))^2;
+        Epercentil(ii,jj) = Eperc/Eint(ii);
+    end;
+    
+    EpercentilZ(ii,1:nz) = dz*cumtrapz((abs(aFieldPrr(ii,1:nz)).^2).*gamma,2);
+    EpercentilZ(ii,1:nz) = EpercentilZ(ii,1:nz)/EpercentilZ(ii,nz);
+    
+end;
+
+
+
+% TL(r,z) computed from model's TL output
+
+
+
+
+% TL(r,z) computed from the complex pressure field
+% IMPORTANT! scaling of the field by 4*pi is already applied!
+
+
+
+figure;
+imagesc((0:nr-1)*dr/1000,(0:nz-1)*dz,20*log10(abs(aFieldP)));
+caxis([-130 -80]);
+hold on;
+plot(bottom(:,1)/1000,bottom(:,2),'linewidth',2,'color','white');
+plot(bottom(:,1)/1000,bottom(:,2),'linewidth',1,'color','black');
+xlabel('r, km');
+ylabel('z, m');
+colorbar;
+title('z_s = 40 m,  f = 300 Hz');
+
+
+
+======================================================================
+ФАЙЛ: ModeDecomposition.m
+======================================================================
+
+function [wNum, mAmpl] = ModeDecomposition(pFolder,nmod,dz)
+
+set(0, 'DefaultAxesFontSize', 14, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+RamsData = LoadConfigRAMS(pFolder);
+
+f = 400;
+omega = 2*pi*f;    %frequency
+
+% !to change: bathData(end,2) = last bath. point
+% only 1 bottom layer included
+
+MP.LayersData = [[0 1450 1450 1 1 0 0]; [RamsData.bath(end,2) 1450 RamsData.bParams(1,1) 1 RamsData.bParams(1,3) 0 0] ];
+cb = RamsData.bParams(1,1);
+% does it really work? does it take the last file?
+
+hydrFolder = [pFolder 'hydrology/'];
+fHydrList = '*.hydr';
+fHydrList = GetFiles([hydrFolder,fHydrList],'','ASC');
+DEP = [];
+RANGES = [];
+num = size(fHydrList,2);
+
+
+for ii = 1:num
+ hydr = dlmread([hydrFolder fHydrList(ii).name]);
+ DEP(ii) = hydr(end,1);
+ [~,b,~] = fileparts([fHydrList(ii).name]);
+ RANGES(ii) = str2double(b);
+end; 
+
+dmax = max(DEP);
+new_depth = linspace(0, dmax , dmax + 1 );
+
+[X, Y] = meshgrid(RANGES, new_depth);
+
+HYDRO = [];
+
+for ii = 1:num
+ hydro = dlmread([hydrFolder fHydrList(ii).name]);
+ d = hydro(:,1);
+ cw = hydro(:,2); 
+ HYDRO(:, ii) = (interp1(d, cw, new_depth))';
+end;
+
+for ii = 2:dmax + 1
+  for jj = 1:num
+    if(isnan(HYDRO(ii,jj)))
+       HYDRO(ii,jj) = HYDRO(ii - 1,jj);
+    end;
+  end;
+end;
+
+MP.LayersData(2,1) = floor(MP.LayersData(2,1));
+%% loading RAMS computations results
+
+[~, dr, dzf, aFieldP] = ReadRamsBinary([pFolder 'results/']);
+rmax = RamsData.rmax;
+%rmax = 150000;
+rstep = 2000 ; %range in metres
+r = linspace(0, rmax, rmax/rstep);
+rf = (0:size(aFieldP,2)-1)*dr;
+
+%% hydrology interpolating
+
+r1 = RamsData.bath(:,1);
+d1 = RamsData.bath(:,2);
+
+d = interp1(r1, d1, r);
+ for ii = 1:length(d)
+    if (isnan(d(ii)))
+        d(ii) = d(ii-1);
+    end;
+ end;
+RamsData.bath = [r' d'];
+
+[X1, Y1] = meshgrid(r, new_depth);
+Z1 = interp2(X, Y, HYDRO, X1, Y1);
+
+for ii = 2:length(r)
+    if (isnan(Z1(:,ii)))
+        Z1(:,ii) = Z1(:,ii - 1);
+    end;
+end;
+
+res = [];
+
+for kk = 1:dmax + 1;
+    for ii = 1:length(RANGES)
+     res(kk, ii) = RANGES(ii);
+    end;
+end;
+%% bath and hydrology drawing
+
+figure;
+plot(r/1000,-d, 'linewidth', 1.5, 'color', 'red');
+hold on;
+grid on;
+title('Bath relief along the track');
+xlabel('Range, km');
+ylabel('Depth, m');
+
+figure;
+contourf(r/1000, new_depth, Z1, 30);
+set(gca, 'YDir', 'reverse');
+hold all;
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+xlabel('Range, km');
+ylim([0 100])
+ylabel('Depth, m');
+%grid on;
+colorbar;
+colormap(hot);
+caxis([1455 1530]);
+for ii = 1:size(res, 2)
+ plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+ plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+end;
+hold off;
+
+figure;
+contourf(r/1000, new_depth, Z1, 30);
+set(gca, 'YDir', 'reverse');
+hold all;
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+xlabel('Расстояние, км');
+ylim([0 100])
+ylabel('Глубина, м');
+%grid on;
+colorbar;
+colormap(hot);
+caxis([1455 1530]);
+% for ii = 1:size(res, 2)
+%  plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+%  plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+% end;
+hold off;
+
+figure;
+contourf(r/1000, new_depth, Z1, 30);
+set(gca, 'YDir', 'reverse');
+hold all;
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+xlabel('Range, km');
+ylim([0 1200])
+ylabel('Depth, m');
+%grid on;
+colorbar;
+colormap(hot);
+caxis([1455 1495]);
+for ii = 1:size(res, 2)
+ plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+ plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+end;
+hold off;
+
+figure;
+contourf(r/1000, new_depth, Z1, 30);
+set(gca, 'YDir', 'reverse');
+hold all;
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+xlabel('Расстояние, км');
+ylim([0 1200])
+ylabel('Глубина, м');
+%grid on;
+colorbar;
+colormap(hot);
+caxis([1455 1495]);
+% for ii = 1:size(res, 2)
+%  plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+%  plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+% end;
+hold off;
+
+
+MAMPL = zeros(length(r)-1, nmod);
+IND_BOT = zeros(1,length(r)-1);
+ALPHA = zeros(length(r)-1, nmod);
+COS_ALPHA = zeros(length(r)-1, nmod);
+C_MIN = zeros(length(r)-1, 1);
+
+save([hydrFolder 'HYDRO_interp'], 'Z1', 'new_depth', 'r');
+
+%% modes amplitudes' calculating
+
+for ii = 1:length(r) - 1
+%for ii = 50:50
+tic
+ % z grid in RAMS is usually to fine for spectral problem,
+ % we take a somewhat coarser one
+     
+ ir = find(rf>=r(ii),1,'first');
+ 
+ MP.HydrologyData = [new_depth' Z1(:, ii)];
+
+ nzf = size(aFieldP,1);
+ zf = (0:nzf-1)*dzf;
+
+ % TL(r,z) computed from the complex pressure field
+ % IMPORTANT! scaling of the field by 4*pi is already applied!
+
+
+ % the ii slice P(ii,z)
+    
+ aFieldPzf = (aFieldP(1:nzf,ir)).';
+ 
+ % new grid: magic number! 
+
+ %dz = 0.2;
+ z = 0:dz:zf(end);
+ nz = length(z);
+ aFieldPz = interp1(zf,aFieldPzf,z,'linear','extrap');
+ 
+ % inverse density for the scalar product
+ 
+ gamma(1:nz) = 1;
+ izb = find(z>=d(ii),1,'first');
+ gamma(izb:nz) = 1/RamsData.bParams(1,3);
+ if (isempty(izb))
+     MP.LayersData(2,1) = 2200;
+  else MP.LayersData(2,1) = z(izb);
+ end;
+ % solving spectral problem
+
+ % to use Richardson extrap. we have to apply correction to eigenfunctions!
+ 
+ opts.nmod = nmod;
+ opts.Hb = zf(end) + 500;
+ opts.Ngr = 3;
+ opts.Tgr = 3;
+ 
+ [wNum, wmode] = ac_modesr(dz,MP,RamsData.freq,opts);
+
+ IND_BOT(ii) = find(wNum > omega/cb, 1, 'last');
+ 
+ % computing amplitudes via gamma-weighted scalar product
+
+ mAmpl = (aFieldPz.*gamma)*(wmode(1:nz,:))*dz;
+ MAMPL(ii,:) = mAmpl;
+ toc
+ 
+disp(['Iteration ' num2str(ii) ' of ' num2str(length(r)) ]);
+
+% angles calculating
+
+ind = find((Z1(:, ii) == min(Z1(:, ii))),1, 'first');
+C_MIN(ii) = Z1(ind, ii);
+
+if(isempty(wNum))
+  ALPHA(ii,:) = zeros(1,20)
+else
+  cos_alpha = (C_MIN(ii)/omega)*wNum; 
+  COS_ALPHA(ii,:) = cos_alpha;
+  ALPHA(ii,:) = acos(cos_alpha);
+end;
+
+mAmpl = [];
+cos_alpha = [];
+
+Z1(izb:end, ii) = 800;
+end;
+
+MAMPLTL = (20*log10(abs(MAMPL)));
+
+%% modes rendering
+% 
+% figure;
+% hold all;
+
+% for ii = 1:nmod;
+%  plot(r(1:end-1)/1000, MAMPL(:,ii), 'linewidth', 1.5, 'DisplayName', sprintf('Mode № %d',ii));
+%  legend('-DynamicLegend');
+%  
+% end; 
+% 
+% title([ num2str(nmod) ' modes']);
+% 
+% grid on;
+% xlabel('Range, km');
+% ylabel('Amplitude, dB');
+% 
+%% drawing modes' amplitudes 
+save('NEMO_2016_2D','r','new_depth','Z1','d','dmax');
+
+figure;
+subplot(2,1,1);
+contourf(r/1000, new_depth, Z1, 10);
+hold all;
+set(gca, 'YDir', 'reverse');
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+grid on;
+xlabel('Range, km');
+ylim([0 dmax])
+ylabel('Depth, m');
+colorbar;
+caxis([1440 1520]);
+subplot(2,1,2);
+for ii = 1:nmod;
+ plot(r(1:end-1)/1000, MAMPLTL(:,ii), 'linewidth', 1.4, 'DisplayName', sprintf('Mode № %d',ii));
+ legend('-DynamicLegend');
+end;
+ grid on;
+ ylim([-90 -40]);
+ xlabel('Range, km');
+ ylabel('A_j (r), dB');
+ hold off;
+ 
+ figure;
+ grid on;
+ hold on;
+ plot(r(1:end-1)/1000, MAMPLTL(:,1), 'linewidth', 2, 'color', 'red');
+ plot(r(1:end-1)/1000, MAMPLTL(:,2), 'linewidth', 2, 'color', 'yellow');
+ plot(r(1:end-1)/1000, MAMPLTL(:,3), 'linewidth', 2, 'color', 'cyan');
+ plot(r(1:end-1)/1000, MAMPLTL(:,4), 'linewidth', 1.6, 'color', 'magenta');
+ plot(r(1:end-1)/1000, MAMPLTL(:,5), 'linewidth', 1.6, 'color', 'green');
+ plot(r(1:end-1)/1000, MAMPLTL(:,6), '--', 'linewidth', 1.6, 'color' ,'black');
+ plot(r(1:end-1)/1000, MAMPLTL(:,7), '--', 'linewidth', 1.6, 'color', 'magenta');
+ plot(r(1:end-1)/1000, MAMPLTL(:,8), '--', 'linewidth', 1.6, 'color', 'blue');
+ plot(r(1:end-1)/1000, MAMPLTL(:,9), '--', 'linewidth', 1.6, 'color', 'red');
+ plot(r(1:end-1)/1000, MAMPLTL(:,10), '--', 'linewidth', 1.6, 'color', 'yellow');
+ ylim([-90 -40]);
+ legend('Mode №1', 'Mode №2', 'Mode №3', 'Mode №4', 'Mode №5', 'Mode №6', 'Mode №7', 'Mode №8', 'Mode №9', 'Mode №10');
+ xlabel('Range, km');
+ ylabel('A_j (r), dB');
+
+% angles drawing
+ALPHA1 = (180/pi)*ALPHA;
+%save('ANGLES_NO_EDDY_LEFT_300Hz','ALPHA','r','COS_ALPHA');
+% 
+% figure;
+% hold all;
+% for ii = 1:nmod;
+%  plot(r(1:size(ALPHA,1))/1000, ALPHA(:,ii), 'linewidth', 1.4, 'DisplayName', sprintf('Mode № %d',ii));
+%  legend('-DynamicLegend'); 
+%  xlabel('Range, km');
+%  grid on;
+%  ylabel('\alpha, deg');
+% end;
+
+
+% figure;
+% hold all;
+% for ii = 1:nmod;
+%  plot(r(1:size(ALPHA1,1))/1000, ALPHA1(:,ii), 'linewidth', 1.4, 'DisplayName', sprintf('Mode № %d',ii));
+%  legend('-DynamicLegend'); 
+%  xlabel('Range, km');
+%  grid on;
+%  ylabel('\alpha, deg');
+% end;
+
+save('NEMO_2016_2D', 'MAMPLTL','C_MIN', 'ALPHA1', 'r');
+
+% figure;
+% hold all;
+% for ii = 1:nmod;
+%  plot(r(1:size(ALPHA,1))/1000, COS_ALPHA(:,ii), 'linewidth', 1.4, 'DisplayName', sprintf('Mode № %d',ii));
+%  legend('-DynamicLegend'); 
+%  xlabel('Range, km');
+%  grid on;
+%  ylabel('Cosine \alpha');
+% end;
+
+% plot(r(1:end-1)/1000, MAMPLTL(:,1), 'linewidth', 1.5, 'color', 'red');
+% plot(r(1:end-1)/1000, MAMPLTL(:,2), 'linewidth', 1.5, 'color', 'blue');
+% plot(r(1:end-1)/1000, MAMPLTL(:,3), ':', 'linewidth', 1.5, 'color', 'cyan');
+% plot(r(1:end-1)/1000, MAMPLTL(:,4), '-.', 'linewidth', 1.5, 'color', 'magenta');
+% plot(r(1:end-1)/1000, MAMPLTL(:,5), '--', 'linewidth', 1.5, 'color', 'black');
+% 
+% legend('1st mode', '2nd mode', '3rd mode', '4th mode', '5th mode');
+
+
+%save('Modes_amplitudes_500_ Hz', 'MAMPLTL', 'nmod', 'r');
+% 
+% y1 = linspace(0, size(aFieldPz, 2) - 1, size(aFieldPz, 2));
+% y = linspace(0, size(wmode,1) - 1, size(wmode,1));
+% aFieldInterp = interp1(y1, aFieldPz, y);
+% 
+% ym = (0:size(wmode,1)-1)*dz;
+%%
+%save('Figure', 'Z1', 'new_depth', 'res', 'r', 'd');
+
+% figure;
+% contourf(r/1000, new_depth, Z1, 10);
+% set(gca, 'YDir', 'reverse');
+% hold all;
+% for ii = 1:size(res, 2)
+%  plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+% plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+% end;
+% plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+% grid on;
+% xlabel('Range, km');
+% ylabel('Depth, m');
+% title('CTD');
+% grid on;
+% colorbar;
+% caxis([1450 1520]);
+% hold off;
+
+
+% %% drawing acoustic field in last point
+% 
+% figure; 
+% hold all;
+% xlabel('Depth, m');
+% plot(ym,real(aFieldInterp), 'linewidth', 1.5, 'DisplayName', sprintf('Re(Ac.field)',ii));
+% plot(ym,imag(aFieldInterp), 'linewidth', 1.5, 'DisplayName', sprintf('Im(Ac.field)',ii));
+% 
+%  for ii = 1:nmod
+%     plot(ym,wmode(:,ii), 'linewidth', 1.2, 'DisplayName', sprintf('Mode № %d',ii));
+%     legend('-DynamicLegend');
+%  end;
+% grid on;
+% a = a;
+
+======================================================================
+ФАЙЛ: ModesAttCoeffs.m
+======================================================================
+
+function wnum_im_part = ModesAttCoeffs(dz,freq,wnum,wmode,MP)
+
+wnum_im_part = zeros(size(wnum));
+
+if ~isempty(wnum)
+    
+    omeg = 2*pi*freq;
+    
+    
+    nz = size(wmode,1);
+    
+    z = (0:nz-1)*dz;
+    
+    [ziDsc, c, d, beta] = MediaParamsToVectors(z,MP);
+    
+    eta = 1/(40*pi*log10(exp(1)));
+    
+    wnum_im_part = (omeg^2*eta)*CoefIntegrationPiecewise(ziDsc, beta./( d.*(c.^2) ), wmode.^2, dz)./wnum;
+    
+end;
+
+
+======================================================================
+ФАЙЛ: ModesDecomp_Launcher.m
+======================================================================
+
+    close all;
+clear variables;
+clc;
+
+nmod = 50;
+dz = 1;
+pFolder = '2016_NEMO_exp/';
+
+ModeDecomposition(pFolder,nmod,dz);
+
+======================================================================
+ФАЙЛ: ModesGroupVelocities.m
+======================================================================
+
+function mgv = ModesGroupVelocities(z,freq,wnum,wmode,MP)
+
+% warning! this code doesn't work well! some error is here
+% 11.08.2017
+
+omeg = 2*pi*freq;
+
+dz = z(2) - z(1);
+nM = length(wnum);
+nz = length(z);
+
+[ziDsc, c, d] = MediaParamsToVectors(z,MP);
+imgv = omeg*CoefIntegrationPiecewise(ziDsc, 1./( d.*(c.^2) ), wmode.^2, dz)./wnum;
+
+mgv = 1./imgv;
+
+
+
+======================================================================
+ФАЙЛ: ParseParams.m
+======================================================================
+
+function names = ParseParams(filename)
+filetext = fileread(filename);
+%exp = '(?<key>\w+)\s*=\s*(?<value>[\d\w\'']+)[ ]*;[.]*[\n]{1}';
+%doesn't account comment with ;... f.e. %r=0; - is also
+%parsable parameter
+exp = '(?<key>\w+)\s*=\s*(?<value>-*[\d\w\''[]., ]+)[ ]*;';
+names = regexp(filetext, exp, 'names');
+% for ii = 1:size(names, 2)
+%     if (isprop(this, names(ii).key))
+%         if (isnumeric(getfield(this, names(ii).key)))
+%             if (~isempty(strfind(names(ii).value, '[')))
+%                 setfield(this, names(ii).key, this.GetMassiveFromText(names(ii).value));
+%             else
+%                 setfield(this, names(ii).key, str2double(names(ii).value));
+%             end
+%         else
+%             setfield(this, names(ii).key, strrep(names(ii).value, '''', ''));
+%         end
+%     end
+% end
+% end
+
+======================================================================
+ФАЙЛ: PlotResults.m
+======================================================================
+
+function [aFieldTL, range, depth]=PlotResults(pFolder)
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+
+tlDat = dlmread([pFolder 'results/' 'tl.nLine.Txt']);
+
+% TL(r) plot at z = zr
+
+% CoupleTL  = dlmread([pFolder 'CoupleAtt.TL']); 
+% 
+load('Params.mat')
+save(['tlDat_dz_' num2str(dz) '_dr' num2str(dr) '_drProf' int2str(drProf) '.mat' ] , 'tlDat', 'dz', 'dr', 'drProf' );
+
+figure;
+plot(tlDat(:,1)/1000,tlDat(:,3),'linewidth',2,'color','black');
+title(['dz = ' num2str(dz) 'm, dr = ' num2str(dr) 'm, drProf = ' int2str(drProf) ]);
+xlim([60 75]);
+% hold on;
+% plot(CoupleTL(:,1),-CoupleTL(:,2),'color','red','linestyle','--','linewidth',2);
+
+figure;
+plot(tlDat(:,1)/1000,tlDat(:,3),'linewidth',2,'color','black');
+title(['dz = ' num2str(dz) 'm, dr = ' num2str(dr) 'm, drProf = ' int2str(drProf) ]);
+xlim([120 135]);
+
+bottom(:,1) = tlDat(:,1);
+bottom(:,2) = tlDat(:,end);
+
+
+[aFieldTL, dr, dz, aFieldP] = ReadRamsBinary([pFolder 'results/']);
+
+nr = size(aFieldTL,2);
+nz = size(aFieldTL,1);
+xlabel('r, km');
+% TL(r,z) computed from model's TL output
+
+
+
+figure;
+imagesc((0:nr-1)*dr,(0:nz-1)*dz,aFieldTL);
+caxis([-110 -70]);
+hold on;
+grid on;
+ylim([0 1600]);
+plot(bottom(:,1)/10000,bottom(:,2),'linewidth',2,'color','black');
+xlabel('R, km');
+ylabel('Z, m');
+
+colorbar;
+
+% TL(r,z) computed from the complex pressure field
+% IMPORTANT! scaling of the field by 4*pi is already applied!
+range = (0:nr-1)*dr;
+depth = (0:nz-1)*dz;
+
+
+z = 50;
+ind = find(depth(:) == z, 1, 'first');
+TL_z = aFieldTL(ind, :);
+
+
+figure
+plot(range/1000, TL_z, 'linewidth', 1.5, 'color', 'black')
+hold on
+grid on
+xlabel('Расстояние, км')
+ylabel('Потери на распространение, дБ')
+title(['Глубина ' int2str(z) ', м'])
+save('tl_line_5', 'TL_z', 'range')
+
+figure;
+imagesc((0:nr-1)*dr/1000,(0:nz-1)*dz,20*log10(abs(aFieldP)));
+caxis([-110 -70]);
+hold on;
+plot(bottom(:,1)/1000,bottom(:,2),'linewidth',2,'color','white');
+plot(bottom(:,1)/1000,bottom(:,2),'linewidth',1,'color','black');
+xlabel('R, km');
+ylabel('Z, m');
+grid on;
+colormap(jet);
+ylim([0 3700]);
+colorbar;
+%title('z_s = 35 m,  f = 490 Hz');
+
+
+
+======================================================================
+ФАЙЛ: ReadParams.m
+======================================================================
+
+function RAMs_params = ReadParams
+
+%hydrology
+hydro_files=filesearch('txt','Hydrology',1);
+
+RAMs_params.hcp = zeros(0,1);
+RAMs_params.hz  = zeros(0,1);
+RAMs_params.hr  = zeros(0,1);
+
+for i=1:length(hydro_files)
+    
+    Fname=char(hydro_files(i));
+    fid=fopen(Fname,'r');
+    x=fscanf(fid,'%d %d',[2 inf]);
+    x=x';
+
+    fclose(fid);
+    
+    RAMs_params.hz=[RAMs_params.hz x(:,1)];
+    RAMs_params.hcp=[RAMs_params.hcp x(:,2)];
+    
+    if strfind(Fname,'\')~=0
+        RAMs_params.hr=[RAMs_params.hr str2num(Fname(strfind(Fname,'\')+1:strfind(Fname,'.txt')-1))];
+    else
+        RAMs_params.hr=[RAMs_params.hr str2num(Fname(strfind(Fname,'/')+1:strfind(Fname,'.txt')-1))];
+    end
+    
+end
+
+ [RAMs_params.hr ix]=sort(RAMs_params.hr);
+ RAMs_params.hz=RAMs_params.hz(:,ix);
+ RAMs_params.hcp=RAMs_params.hcp(:,ix);
+
+ %bathimetria
+ RAMs_params.bath = zeros(0,1);
+ 
+ if strfind(Fname,'\')~=0
+        Fname='Bathymetria\bath.txt';
+    else
+        Fname='Bathymetria/bath.txt';
+ end
+   
+    fid=fopen(Fname,'r');
+    x=fscanf(fid,'%d %d',[2 inf]);
+    RAMs_params.bath=x';
+    
+ %bottom layers
+ 
+  layer_files=filesearch('txt','Layers',1);
+
+RAMs_params.lr  = zeros(0,1); 
+RAMs_params.lz  = zeros(0,1);
+RAMs_params.lcp = zeros(0,1);
+RAMs_params.lcs = zeros(0,1);
+RAMs_params.lro = zeros(0,1);
+RAMs_params.lap = zeros(0,1);
+RAMs_params.las = zeros(0,1);
+
+
+for i=1:length(layer_files)
+    
+    Fname=char(layer_files(i));
+    fid=fopen(Fname,'r');
+    x=fscanf(fid,'%d %d %d %d %d %d',[6 inf]);
+    x=x';
+
+    fclose(fid);
+    RAMs_params.lz  = [RAMs_params.lz x(:,1)]; 
+    RAMs_params.lcp = [RAMs_params.lcp x(:,2)]; 
+    RAMs_params.lcs = [RAMs_params.lcs x(:,3)]; 
+    RAMs_params.lro = [RAMs_params.lro x(:,4)]; 
+    RAMs_params.lap = [RAMs_params.lap x(:,5)]; 
+    RAMs_params.las = [RAMs_params.las x(:,6)]; 
+    
+    if strfind(Fname,'\')~=0
+        RAMs_params.lr=[RAMs_params.lr str2num(Fname(strfind(Fname,'\')+1:strfind(Fname,'.txt')-1))];
+    else
+        RAMs_params.lr=[RAMs_params.lr str2num(Fname(strfind(Fname,'/')+1:strfind(Fname,'.txt')-1))];
+    end
+    
+end
+
+[RAMs_params.lr ix]=sort(RAMs_params.lr);
+ 
+RAMs_params.lz  = RAMs_params.lz(:,ix);
+RAMs_params.lcp = RAMs_params.lcp(:,ix);
+RAMs_params.lcs = RAMs_params.lcs(:,ix);
+RAMs_params.lro = RAMs_params.lro(:,ix);
+RAMs_params.lap = RAMs_params.lap(:,ix);
+RAMs_params.las = RAMs_params.las(:,ix);
+
+%found the farest point 
+size_temp=size(RAMs_params.bath);
+R_max=RAMs_params.bath(size_temp(1,1),1);
+
+%interpolation
+step=500;
+xi = 0:step:R_max; 
+
+size_temp=size(RAMs_params.hcp);
+
+%for Cp
+x_temp  = zeros(0,1); 
+for i=1:size_temp(:,1);   
+yi = interp1(RAMs_params.hr,RAMs_params.hcp(i,:),xi); 
+x_temp=[x_temp; yi];
+end
+
+RAMs_params.hcp=x_temp;
+
+%for z
+x_temp  = zeros(0,1); 
+for i=1:size_temp(:,1);   
+yi = interp1(RAMs_params.hr,RAMs_params.hz(i,:),xi); 
+x_temp=[x_temp; yi];
+end
+
+RAMs_params.hz=x_temp;
+RAMs_params.hr=xi;
+
+
+======================================================================
+ФАЙЛ: ReadRamsBinary.m
+======================================================================
+
+function [aField, dr, dz, varargout] = ReadRamsBinary(varargin)
+
+pFolder = '';
+if nargin > 0
+    pFolder = varargin{1};
+end;
+
+dBounds = importdata([pFolder 'DomainBounds.Info'],':');
+dr = dBounds.data(3);
+dz = dBounds.data(6);
+nr = dBounds.data(1);
+nz = dBounds.data(4);
+
+fid = fopen([pFolder 'TLrz']);
+aField = fread(fid, [nz, nr],'float');
+fclose(fid);
+
+aField =  [ zeros(1,nr); aField];
+
+if nargout>3
+    fid = fopen([pFolder 'RePrz']);
+    aFieldRe = fread(fid, [nz, nr],'float');
+    fclose(fid);
+    
+    aFieldRe =  [ zeros(1,nr); aFieldRe];
+    
+    fid = fopen([pFolder 'ImPrz']);
+    aFieldIm = fread(fid, [nz, nr],'float');
+    fclose(fid);
+    
+    aFieldIm =  [ zeros(1,nr); aFieldIm];
+    
+    varargout{1} = aFieldRe + 1i*aFieldIm;
+end;
+
+
+
+
+======================================================================
+ФАЙЛ: RunModel.m
+======================================================================
+
+function RunModel(pFolder)
+
+RamsData = LoadConfigRAMS(pFolder);
+WriteRAMSIn(RamsData);
+
+tic
+if isunix
+  if strcmp(RamsData.aModel,'RAM')
+      !./ram.bin
+  else
+      !./rams.bin
+  end;
+
+else
+  if strcmp(RamsData.aModel,'RAM')
+      !ram.exe
+  else
+      !rams.exe
+  end;
+end;
+if ~exist([pFolder 'results/'],'dir')
+    mkdir(pFolder,'results')
+end;
+toc
+
+movefile('rams.3.in',[pFolder 'results/' 'rams.3.in']);
+movefile('DomainBounds.Info',[pFolder 'results/' 'DomainBounds.Info']);
+movefile('tl.nLine.Txt',[pFolder 'results/' 'tl.nLine.Txt']);
+movefile('TLrz',[pFolder 'results/' 'TLrz']);
+movefile('RePrz',[pFolder 'results/' 'RePrz']);
+movefile('ImPrz',[pFolder 'results/' 'ImPrz']);
+
+
+======================================================================
+ФАЙЛ: RunModelPulse.m
+======================================================================
+
+function [t_r pt_r] = RunModelPulse(pFolder, zr, R, cmax)
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial');
+
+% LOAD PULSE DATA
+xx = dlmread([pFolder 'ft.txt']);
+dt = xx(2,1)-xx(1,1);
+ft_s = xx(:,2);
+% END PULSE DATA
+
+nr = length(R);
+ampl_tol = 0.05;
+
+% LOAD RAMS
+RamsData = LoadConfigRAMS(pFolder);
+
+fRAMsMin = 2;
+% END LOAD RAMS
+
+nf = length(ft_s);
+Tf = dt*(nf-1);
+fs = 1/dt;
+
+hF1 = figure();
+plot( dt*(0:nf-1),ft_s,'linewidth',1.5 );
+xlabel('t, s');
+ylabel('p(t), s');
+title('Source function (emitted signal)');
+grid on;
+ArrangeFigures(hF1,1,2,150);
+
+
+NFFT = 4*(2^nextpow2(nf));
+
+Spf = ifft(ft_s,NFFT);
+f = fs/2*linspace(0,1,NFFT/2+1);
+ampl_sp = max(abs(Spf));
+ind_f_last = find( abs( Spf(1:NFFT/2+1) ) > ampl_sp*ampl_tol,1,'last');
+disp('Upper bound of freq spectrum');
+disp(f(ind_f_last) );
+ind_f_first = find( abs( Spf(1:NFFT/2+1) ) > ampl_sp*ampl_tol,1,'first');
+disp('Lower bound of freq spectrum');
+disp(f(ind_f_first) );
+
+
+
+hF1 = figure();
+plot(f, abs(Spf(1:NFFT/2+1)),'linewidth',2,'color','black' );
+grid on;
+xlabel('f, Hz');
+title('Frequency spectrum of the source function','linewidth',1.5);
+xlim([0 f(ind_f_last)]);
+ArrangeFigures(hF1,1,2,150);
+
+Pomeg(1:nr,1:NFFT) = 0;
+
+dorun = 1;
+errs = [];
+
+if dorun
+    for ii = ind_f_first:ind_f_last
+    
+        
+        if (abs(Spf(ii)) > ampl_sp*ampl_tol) && (f(ii)>fRAMsMin)
+            disp(['Processing frequency f='  num2str(f(ii)) ]);
+            
+            
+            
+            %-----RUN RAMS
+            
+            RamsData.freq = f(ii);
+            WriteRAMSIn(RamsData);
+            
+            tic
+            if isunix
+                if strcmp(RamsData.aModel,'RAM')
+                    !./ram.bin
+                else
+                    !./rams.bin
+                end;
+                
+            else
+                if strcmp(RamsData.aModel,'RAM')
+                    !ram.exe
+                else
+                    !rams.exe
+                end;
+            end;
+            if ~exist([pFolder 'results/'],'dir')
+                mkdir(pFolder,'results')
+            end;
+            toc
+            
+            %         movefile('rams.3.in',[pFolder 'results/' 'rams.3.in']);
+            %         movefile('DomainBounds.Info',[pFolder 'results/' 'DomainBounds.Info']);
+            %         movefile('tl.nLine.Txt',[pFolder 'results/' 'tl.nLine.Txt']);
+            %         movefile('TLrz',[pFolder 'results/' 'TLrz']);
+            %         movefile('RePrz',[pFolder 'results/' 'RePrz']);
+            %         movefile('ImPrz',[pFolder 'results/' 'ImPrz']);
+            %
+            %         [~, dr, dz, aFieldP] = ReadRamsBinary([pFolder 'results/']);
+            
+            
+            [~, dr, dz, aFieldP] = ReadRamsBinary('');
+            
+            
+            aFieldP = aFieldP/(4*pi);
+            
+            nr_out = size(aFieldP,2);
+            nz_out = size(aFieldP,1);
+            
+            
+            xx = dlmread('tl.nLine.Txt');
+            if rem(ii,10) == 0
+                close all;
+                hh1 = figure();
+                imagesc((0:nr_out-1)*dr/1000, (0:nz_out-1)*dz/1000 ,  trlo(aFieldP));
+                caxis([-120  -60]);
+                grid on;
+                xlabel('x, km');
+                ylabel('z, km');
+                
+                hh2 = figure;
+                plot(xx(:,1)/1000, xx(:,3));
+                xlim([0 R(end)/1000]);
+                xlabel('x, km');
+                ArrangeFigures([hh1 hh2],1,2,400);
+                
+            end;
+            
+            izr = zr/dz + 1;
+            iR = R/dr;
+            
+            PHelm = interp2(aFieldP,iR,izr);
+            
+            %-----END RUN RAMS
+            %
+            %         %-----RUN MODES
+            %         lambda = cmin/f(ii);
+            %         dz = min(lambda/ppwlength,minmeshsize);
+            %         z = 0:dz:H;
+            %
+            %         if nargin == 6
+            %             [wnum, wmode] = ac_modesr(z,MP,f(ii) );
+            %         else
+            %             [wnum, wmode] = ac_modesr(z,MP,f(ii),0 );
+            %         end;
+            %
+            %         nmod = length(wnum);
+            %         PHelm(1:nr) = 0;
+            %
+            %         for mm = 1:nmod
+            %             psiz = interp1(z,wmode(:,mm),zr);
+            %             psizs = interp1(z,wmode(:,mm),zs);
+            %
+            %             PHelm(1:nr) = PHelm(1:nr) + (1i*exp(-1i*pi/4)/sqrt(8*pi) )*psiz*psizs*exp(1i*wnum(mm)*R)./sqrt(wnum(mm)*R);
+            %
+            %         end;
+            %         %-----END RUN MODES
+            
+            
+            
+            
+            
+            Pomeg(1:nr,ii) = Spf(ii)*PHelm(1:nr);
+            
+            if sum(isnan(Pomeg(1:nr,ii)),1)>0
+                Pomeg(1:nr,ii) = 0;
+                errs = [errs; [ii f(ii) 1] ];
+            end;
+            
+            npts = size(xx,1);
+            if xx(npts,5) > 2*xx( floor(0.75*npts) ,5)
+                Pomeg(1:nr,ii) = 0;
+                errs = [errs; [ii f(ii) 2] ];
+            end;
+            
+            
+            %Pomeg(1:nr,NFFT + 2 - ii) = conj( Pomeg(1:nr,ii) );
+
+        end;
+    end;
+    dlmwrite([pFolder 'sp_domain_rams.txt'],Pomeg,'delimiter','\t','precision',8);
+    dlmwrite([pFolder 'errs.txt'],errs,'delimiter','\t','precision',8);
+
+
+else
+    Pomeg = dlmread([pFolder 'sp_domain_rams.txt'],'\t');
+    
+end;
+
+figure;
+hold all;
+for jj=1:nr
+    plot(f, abs(Pomeg(jj,1:NFFT/2+1) ),'linewidth',1.5 );
+end;
+grid on;
+xlabel('f, Hz');
+title('Frequency spectrum at the receivers');
+xlim([0 f(ind_f_last)]);
+%legend(['R = ' num2str(R(1)/1000,3) ' km'],['R = ' num2str(R(2)/1000,3) ' km'],['R = ' num2str(R(3)/1000,3) ' km']  );
+
+%
+% figure;
+% hold all;
+% for jj=1:nr
+%     plot( abs(Pomeg(jj,:) ),'linewidth',1.5 );
+% end;
+% grid on;
+% title('Frequency spectrum of the source function');
+
+tau0s = R/cmax;
+
+% multiply by exponentials
+
+omeg = 2*pi*linspace(0,fs,NFFT+1);
+for jj = 1:nr
+    Pomeg(jj,1:NFFT) = Pomeg(jj,1:NFFT).*exp( -1i*tau0s(jj)*omeg(1:NFFT) );
+end;
+
+% conjugate in order to make ifft real
+
+for ii = 2:ind_f_last
+    k0 = 2*pi*f(ii)/RamsData.c0;
+    %Pomeg(1:nr,ii) = exp(1i*k0*R.').*Pomeg(1:nr,ii);
+    Pomeg(1:nr,NFFT + 2 - ii) = conj( Pomeg(1:nr,ii) );
+end;
+
+% perform ifft
+
+pt_r = real(fft( Pomeg(:,1:NFFT).' ));
+t_r(1:NFFT,1:nr) = repmat(dt*(0:NFFT-1).',1,nr);
+
+for jj = 1:nr
+    t_r(1:NFFT,jj) = t_r(1:NFFT,jj) + tau0s(jj);
+end;
+
+
+
+figure;
+hold all;
+for jj=1:nr
+    plot(t_r(1:NFFT,jj), pt_r(1:NFFT,jj) ,'linewidth',1.5 );
+end;
+grid on;
+xlabel('t, s');
+title('Signals at the receivers');
+
+
+
+%%
+% 
+% WriteRAMSIn(RamsData);
+% 
+% tic
+% if isunix
+%     if strcmp(RamsData.aModel,'RAM')
+%         !./ram.bin
+%     else
+%         !./rams.bin
+%     end;
+%     
+% else
+%     if strcmp(RamsData.aModel,'RAM')
+%         !ram.exe
+%     else
+%         !rams.exe
+%     end;
+% end;
+% if ~exist([pFolder 'results/'],'dir')
+%     mkdir(pFolder,'results')
+% end;
+% toc
+
+delete('TLrz');
+delete('RePrz');
+delete('ImPrz');
+%
+% movefile('rams.3.in',[pFolder 'results/' 'rams.3.in']);
+% movefile('DomainBounds.Info',[pFolder 'results/' 'DomainBounds.Info']);
+% movefile('tl.nLine.Txt',[pFolder 'results/' 'tl.nLine.Txt']);
+
+
+======================================================================
+ФАЙЛ: SortByValue.m
+======================================================================
+
+function [val,ind] = SortByValue(inputArr, prefix, sortOrder)
+%SORTBYVALUE Сортирует массив строковых ячеек по значению чисел внутри этого массива
+%	Функция предназначена для сортировки массивов строк, у которых имеется
+%	одинаковый префикс, за которым следует числовое значение. После
+%	числового значения возможно произвольное количество символов. Это
+%	необходимо например при считывании списка папок или файлов и
+%	необходимости их отсортировать не по алфавиту, а по значению числовых
+%	данных в названиях этих файлов или папок. На выходе функция выдает
+%	индексы отсортированного массива и соответствующие этим индексам числа,
+%	найденные в массиве.
+%
+%   inputArr	- входной массив строковых значений
+%	prefix		- префикс, строковое значения, которое предшествует
+%	числовому значению
+%	sortOrder	- направление сортировки, значения 'ascend' и 'descend'.
+%	Необязательный параметр
+%	val			- значения найденные для сортировки в массиве
+%	ind			- индексы, соответствующие отсортированному массиву
+%
+%Пример кода:
+%	%Зададим массив ячеек
+%	arr={'F1end1','F3end1','F2end2','F10','F20','F30'};
+%	%Массив имеет следующую структуру. Сперва идет префикс - символ 'F', за
+%	%ним следут числовое значение, а после числа идет произвольное количество
+%	%символов. Следует отсортировать этот массив по значению чисел
+%	%встречаемых в нем, т.е. по числам 1, 3, 2, 10, 20, 30. Следует отметить
+%	%что обычная сортровка по алфавиту дала бы сортировку в слудющем порядке
+%	%1, 10, 2, 20, 3, 30, что является не корректным.
+%	[val,ind]=SortByValue(arr,'F','ascend')
+
+	if(nargin<3||isempty(sortOrder))
+		sortOrder='ascend';
+	end
+	expr = [prefix,'(\d+)\s*'];
+	tok = regexp(inputArr, expr, 'tokens');
+	data=zeros(1,length(inputArr));
+	for ii=1:length(tok)
+		data(ii)=str2double(char(tok{ii}{1}));
+	end
+	[val,ind] = sort(data,sortOrder);
+end
+
+
+
+======================================================================
+ФАЙЛ: WriteRAMSIn.m
+======================================================================
+
+function WriteRAMSIn(RamsData)
+
+
+fid = fopen('rams.3.in', 'w' );   
+
+
+
+fprintf( fid, 'rams.in\r\n\r\n');
+fprintf( fid, '%6.2f\t 0\t %6.2f\t 1  \t ! freq rs  zs  direction\r\n', RamsData.freq, RamsData.zs  );
+
+for ii = 1:length(RamsData.zr)
+    fprintf( fid, '%6.2f\t', RamsData.zr(ii)  );
+end;
+fprintf( fid, '/receiver depths \r\n\r\n');
+
+fprintf( fid, '%6.1f\t %2.4f\t %2.0f\t\t ! rmax dr  ndr\r\n', RamsData.rmax, RamsData.dr, RamsData.ndr );
+fprintf( fid, '%6.1f\t %2.4f\t %2.0f\t %3.1f\t ! zmax	dz	ndz	zmplt\r\n', RamsData.zmax, RamsData.dz, RamsData.ndz, RamsData.zmplt );
+fprintf( fid, '%6.1f\t %2.0f\t 0\t 0\t ! c0	np	irot	theta\r\n\r\n', RamsData.c0, RamsData.np);
+
+
+for ii = 1:length(RamsData.bath)
+    fprintf( fid, '%6.2f\t %6.3f    \r\n', RamsData.bath(ii,1), RamsData.bath(ii,2) );
+end;
+fprintf( fid, '-1 -1\r\n\r\n');
+
+
+% if the file layers.txt exists, then profiles are constructed up to rmax
+% if not, profiles are constructed up to the last hydrology profile
+% the number of profiles corresponds to the cw size
+% if bLayers has 1 column, then it is used for all profiles
+
+
+nProf = size(RamsData.cw,2);
+nzHydr = size(RamsData.cw,1);
+
+
+for ii = 1:nProf
+    
+    if ii>1
+        fprintf( fid, '%6.2f    \r\n', RamsData.drProf*(ii-1) );
+    end;
+    
+    for jj = 1:nzHydr
+        fprintf( fid, '%6.2f\t %6.3f    \r\n', RamsData.dzHydr*(jj-1), RamsData.cw(jj,ii) );
+    end;
+    fprintf( fid, '-1 -1\r\n\r\n');
+    
+    for jj = 1:5
+        for kk = 1:size(RamsData.bLayers,1)
+            if size(RamsData.bLayers,2) > 1
+                fprintf( fid, '%6.2f\t %6.3f    \r\n', RamsData.bLayers(kk,ii), RamsData.bParams(kk,jj) );
+            else
+                fprintf( fid, '%6.2f\t %6.3f    \r\n', RamsData.bLayers(kk,1), RamsData.bParams(kk,jj) );
+            end;
+        end;
+        
+        fprintf( fid, '-1 -1\r\n\r\n');
+    end;
+    
+    
+end;
+
+
+fclose( fid );
+
+======================================================================
+ФАЙЛ: ac_modes.m
+======================================================================
+
+function [wnum, wmode, varargout] = ac_modes(z,MediaParams,freq, varargin)
+
+% In the eigenvectors matrix Vec (wmode) modes are written as colums, i.e.
+% first mode is Vec(:,1) , the second one is Vec(:,2) and so on.
+% freq  is frequency in Hertzs;
+% y is depths vector, y(1)=0 - surface, y(ny) - bottom depth 
+% where Neumann boundary condition u_z=0 is imposed
+
+% syntax1: [wnum, wmode] = ac_modes(z,MediaParams,freq) - compute wave
+% numbers, acoustic modes for given depth vector, MediaParams and frequency
+
+% syntax2: [wnum, wmode, dwmode] = ac_modes(z,MediaParams,freq)
+% compute derivatives of acoustic modes - dwmode - as well 
+
+% syntax3: [wnum, wmode, dwmode] = ac_modes(z,MediaParams,freq,nmod)
+% compute only first nmod wave numbers and modes, for nmod = 0 function
+% computes only propagating modes
+
+% syntax3: [wnum, wmode, dwmode] = ac_modes(z,MediaParams,freq,nmod,BotBC)
+% compute only first nmod wave numbers and modes, 
+% BotBC determines the boundary condition at the bottom: 'D' for Dirichlet (default),
+% 'N' for Neumann
+
+% 2019.02.14: edited normalization procedure. Now vgs are more accurate.
+
+if isstruct(MediaParams)
+    LayersData = MediaParams.LayersData;
+else
+    LayersData = MediaParams;
+end;
+
+BotBC = 'D';
+
+if nargin>4
+    
+    if strcmp(varargin{2},'N')
+        BotBC = 'N';
+    end;
+    
+end;
+
+
+omeg = 2*pi*freq;
+nz = length(z);
+dz = z(2) - z(1);
+nDsc = length(LayersData(:,1));
+ddepths(1:nDsc) = LayersData(1:nDsc,1);
+cm(1:nDsc) = LayersData(1:nDsc,2);
+cp(1:nDsc) = LayersData(1:nDsc,3);
+dm(1:nDsc) = LayersData(1:nDsc,4);
+dp(1:nDsc) = LayersData(1:nDsc,5);
+nmod = nz;
+%% constructing sound speed profile
+c(1:nz)=cm(1);
+ziParams(1:nDsc) = round(LayersData(1:nDsc,1)/dz)+1;
+
+
+for ii=2:nDsc
+    if ziParams(ii-1)~=ziParams(ii)
+        c(ziParams(ii-1):ziParams(ii))=interp1([ddepths(ii-1), ddepths(ii)],...
+            [cp(ii-1), cm(ii)],z(ziParams(ii-1):ziParams(ii)),'linear','extrap');
+    else
+        c(ziParams(ii)) = cp(ii);
+    end;
+end;
+
+c(ziParams(nDsc):end)=LayersData(nDsc,3);
+
+if isstruct(MediaParams)
+    if isfield(MediaParams,'HydrologyData')
+        if nDsc > 1
+            if ziParams(2) > 1
+                c(1:ziParams(2)) = interp1(MediaParams.HydrologyData(:,1),MediaParams.HydrologyData(:,2),z(1:ziParams(2)),'linear','extrap');
+                cm(2) = c(ziParams(2));
+                c(ziParams(2)) = cp(2);
+            end;
+        else
+            c = interp1(MediaParams.HydrologyData(:,1),MediaParams.HydrologyData(:,2),z,'linear','extrap');
+        end;
+    end;
+end;
+
+
+
+%% constructing density profile
+d(1:nz)=dm(1);
+ziParams(1:nDsc) = round(LayersData(1:nDsc,1)/dz)+1;
+
+for ii=2:nDsc
+    if ziParams(ii-1)~=ziParams(ii)
+        d(ziParams(ii-1):ziParams(ii))=interp1([ddepths(ii-1), ddepths(ii)],...
+            [dp(ii-1), dm(ii)],z(ziParams(ii-1):ziParams(ii)),'linear','extrap');
+    else
+        d(ziParams(ii)) = dp(ii);
+    end;
+end;
+
+d(ziParams(nDsc):end)=LayersData(nDsc,5);
+
+%% assembling tridiagonal matrix
+
+% treating continuity points
+
+lower(1:nz) = 1/(dz^2);
+upper(1:nz) = 1/(dz^2);
+main(1:nz) = -2/(dz^2) + (omeg./c(1:nz)).^2;
+
+
+
+
+% Dirichlet pressure release at the top
+
+lower(1) = 0;
+lower(2) = 0;
+upper(1) = 0;
+
+
+% choose the BC at the bottom
+
+if strcmp(BotBC,'D')
+    
+    % Dirichlet pressure release at the bottom
+    
+    lower(nz) = 0;
+    upper(nz-1) = 0;
+    upper(nz) = 0;
+    
+elseif strcmp(BotBC,'N')
+    
+    % Neumann boundary condition at the bottom
+    % UNEXPECTED!!!! Neumann BC at the bottom causes slowdown!!!
+    
+    lower(nz) = 4*d(nz)/((dz^2)*( d(nz-1) + d(nz) ));
+    main(nz) = - ( d(nz-1) + 3*d(nz) )/( (dz^2)*( d(nz) + d(nz-1) )) + (omeg./c(nz)).^2;
+
+end;
+
+
+
+%treating discontinuities of media params
+
+stDsc = find(ziParams>=2,1,'first');
+
+lower(ziParams(stDsc:nDsc)) = (2/(dz^2))*(dp(stDsc:nDsc)./(dp(stDsc:nDsc)+dm(stDsc:nDsc)));
+main(ziParams(stDsc:nDsc)) = (omeg^2)*(dm(stDsc:nDsc)./((dp(stDsc:nDsc)+dm(stDsc:nDsc)).*cp(stDsc:nDsc).^2 ) +...
+        dp(stDsc:nDsc)./((dp(stDsc:nDsc)+dm(stDsc:nDsc)).*cm(stDsc:nDsc).^2 ) ) - 2/(dz^2);
+upper(ziParams(stDsc:nDsc)) = (2/(dz^2))*(dm(stDsc:nDsc)./(dp(stDsc:nDsc)+dm(stDsc:nDsc)));
+
+
+dsm = spdiags([upper' main' lower'],-1:1,nz,nz )';
+
+
+
+%% solution of the acoustic spectral problem
+
+[Vec,Dia] = eig(full(dsm));
+
+[wvect,indx] = sort(diag(Dia,0));
+Vec = Vec(1:nz,indx);
+wnumAll(1:nmod) = sqrt(flipud(wvect(nz-nmod+1:nz) ));
+
+% nmod =
+%       0 -- propagating modes;
+%       n -- n modes
+%       -1/not provided -- trapped modes
+%       s (non-integer in [0, 1]) -- wavenumbers from [s*kmax  kmax]
+
+
+if nargin>3 
+    if varargin{1}==0
+        nmod = find(imag(wnumAll)==0,1,'last');     % propagating modes -> imag(k)<>0
+    elseif varargin{1}>=1
+        nmod = varargin{1};                         % just n modes with largest wnumbers 
+    elseif varargin{1}==-1
+        nmod = find(real(wnumAll) > omeg/max(c),1,'last');  % trapped modes k>k_min
+    elseif (varargin{1}>0) && (varargin{1}<1)
+        kmax = omeg/min(c);
+        kmin = varargin{1}*kmax;
+        
+        nmod = find(real(wnumAll) > kmin,1,'last'); 
+        
+    end;
+else
+    nmod = find(real(wnumAll) > omeg/max(c),1,'last');  % same trapped modes k>k_min
+end;
+
+
+wnum(1:nmod) = sqrt(flipud(wvect(nz-nmod+1:nz) ));
+wmode(1:nz,1:nmod) = Vec(1:nz,nz-nmod+1:nz);
+
+% wvectf(1:nmod) = wmode(10,1:nmod);
+% wvectfm = repmat(wvectf,nz,1);
+% 
+% if ~isempty(wnum)
+%     wmode = fliplr(wmode.*sign(wvectfm));
+%     mnorms(1:nmod) = dz*trapz((wmode.^2)./repmat(d',1,nmod));
+%     wmode = wmode./repmat(mnorms.^(0.5),nz,1);
+% else
+%     wmode = [];
+% end;
+
+wvectf(1:nmod) = sign(wmode(10,1:nmod));
+wvectf(wvectf==0) = 1;
+wvectfm = repmat(wvectf,nz,1);
+
+if ~isempty(wnum)
+    wmode = fliplr(wmode.*wvectfm);
+    
+    
+    %mnorms(1:nmod) = dz*trapz((wmode.^2)./repmat(d',1,nmod));
+    
+    [ziDsc, ~, d] = MediaParamsToVectors(z,MediaParams);
+    mnorms(1:nmod) = CoefIntegrationPiecewise(ziDsc, 1./( d ), wmode.^2, dz);
+    
+    wmode = wmode./repmat(mnorms.^(0.5),nz,1);
+else
+    wmode = [];
+end;
+
+
+    
+%% mode derivatives
+
+if nargout>2
+    if ~isempty(wnum)
+        if ziParams(2)-ziParams(1)~=1
+            dwmode(1,1:nmod) = ( 4*wmode(2,1:nmod) - 3*wmode(1,1:nmod) - wmode(3,1:nmod) )/(2*dz);
+        else
+            dwmode(1,1:nmod) = (wmode(2,1:nmod) - wmode(1,1:nmod))/dz;
+        end;
+        
+        
+        
+        dwmode(2:nz-1,1:nmod) = (wmode(3:nz,1:nmod) - wmode(1:nz-2,1:nmod))/(2*dz);
+        
+        if strcmp(BotBC,'D')
+                dwmode(nz,1:nmod) = (3*wmode(nz,1:nmod) - 4*wmode(nz-1,1:nmod) + wmode(nz-2,1:nmod))/(2*dz);
+        else    
+                dwmode(nz,1:nmod) = 0;
+        end;
+        
+        
+        iDsc = ziParams(2:end);
+        dwmode(iDsc,1:nmod) = ( 4*wmode(iDsc+1,1:nmod) - 3*wmode(iDsc,1:nmod) - wmode(iDsc+2,1:nmod) )/(2*dz);
+        
+    else
+        dwmode = [];
+    end;
+    
+    varargout{1} = dwmode;
+end;
+
+
+======================================================================
+ФАЙЛ: ac_modesr.m
+======================================================================
+
+function [wnum, wmode, varargout] = ac_modesr(dz0,MediaParams,freq, varargin)
+
+% Solution of acoustical spectral problem + Richardson extrapolation;
+
+%% options
+
+% number of grids to solve the problem
+
+Ngr = 3;
+
+% grid type controls mesh sizes for extrapolation
+% mesh size factors: 1 = half-integers (1, 1.5, 2); 2 = integers (1,2,3); 
+% 3 = fixed sizes, 0.25 m, 0.5 m, 1 m
+
+Tgr = 1;
+
+% fictitious bottom depth
+
+if isstruct(MediaParams)
+    LayersData = MediaParams.LayersData;
+else
+    LayersData = MediaParams;
+end
+
+if LayersData(end,1) >= 500
+    Hb = LayersData(end,1) + 500; % deep water: +500 m below the last LayersData entry <-heuristic!
+elseif LayersData(end,1) < 100
+    Hb = 200; % shallow water: fictitious bottom at 100 m;
+else
+    Hb = 2*LayersData(end,1);
+end
+
+% nmod: trapped modes only = -1 (default); propagating modes = 0; given number > 0
+
+nmod = -1;
+BotBC = 'D';
+
+if nargin == 4
+    if isstruct(varargin{1})
+        opts = varargin{1};
+        
+        if isfield(opts,'nmod')
+            nmod = opts.nmod;
+        end
+        if isfield(opts,'Ngr')
+            Ngr = opts.Ngr;
+        end
+        if isfield(opts,'Tgr')
+            Tgr = opts.Tgr;
+        end
+        if isfield(opts,'Hb')
+            Hb = opts.Hb;
+        end
+        if isfield(opts,'BotBC')
+            BotBC = opts.BotBC;
+        end
+    else
+        nmod = varargin{1};
+    end
+end
+
+% find bottom depth (the first discontinuity)
+% if it doesn't exit than use fictitious bottom depth
+
+dscDepths = MPFindDsc(MediaParams);
+
+if ~isempty(dscDepths)
+    bDepth = dscDepths(1);
+else
+    bDepth = Hb;
+end
+
+
+
+%% wavenumbers computation: loop over Richardson grids
+
+% Solving spectral problem for several grids with different meshsize
+% initializing arrays 
+
+wnums(1:Ngr,1:20) = 0; % wnumbers for different meshsizes
+dzs(1:Ngr) = dz0; % meshsizes
+
+for ii = 1:Ngr
+     
+    if Tgr == 1
+        izH = fix( bDepth/(dz0*(0.5+ii/2) ) ); 
+    elseif Tgr == 2
+        izH = fix( bDepth/(dz0*(ii) ) );    
+    end
+    
+    
+    if Tgr < 3
+        if izH > 0
+            dzc = bDepth/izH;
+        else
+            error(['ac_modesr: Water layer is too thin for a given grid. Ngr=' num2str(Ngr) '; bdepth=' num2str(bDepth)]); 
+        end
+    else
+        dzc = dz0*(2^(ii-1));
+    end
+    zc = 0:dzc:Hb;
+    
+    dzs(ii) = dzc;    
+    
+    if ii==1
+        if nargout < 3
+            [wnum, wmode] = ac_modes(zc,MediaParams,freq, nmod, BotBC);
+        else
+            [wnum, wmode, dwmode] = ac_modes(zc,MediaParams,freq, nmod, BotBC);
+            varargout{1} = dwmode;
+        end
+        nmodc = length(wnum);    
+    else
+        [wnum, ~] = ac_modes(zc,MediaParams,freq, nmod, BotBC);
+        
+        nmodc = min(nmodc, length(wnum));
+        
+    end
+    
+    wnums(ii,1:nmodc) = wnum(1:nmodc);    
+end
+
+% Richardson extrapolation
+
+rMatrix(1:Ngr,1:Ngr) = repmat(dzs(1:Ngr).',1,Ngr).^repmat( 2*(0:Ngr-1),Ngr,1);
+rDat = rMatrix\(wnums(1:Ngr,1:nmodc).^2);
+wnum = sqrt( rDat(1,1:nmodc) );
+
+%AA = rMatrix^(-1);
+%disp('Richardson coeffs:');
+%disp( AA(1,:) );
+
+
+
+
+======================================================================
+ФАЙЛ: acmod_d2h2ng.m
+======================================================================
+
+function [kh,wmode_h,khh,wmode_hh] = acmod_d2h2ng(z,h0,MediaParams,freq,wnum,wmode)
+
+omeg = 2*pi*freq;
+dz=z(2)-z(1);
+
+nmod = length(wnum)
+
+[ziDsc, c, d] = MediaParamsToVectors(z,MediaParams);
+
+ih = ziDsc(1);
+V0 = 1./(d.*c.^2);
+
+V0_w00 = CoefIntegrationPiecewise(ziDsc, wmode.' , repmat(V0.',1,nmod).*wmode, dz);
+
+
+%-----------------------------
+V1 =zeros(size(V0)); 
+
+V1_w00 = CoefIntegrationPiecewise(ziDsc, wmode.' , repmat(V1.',1,nmod).*wmode, dz);
+
+k1=-wnum + omeg^2*(diag(V0_w00)+diag(V1_w00)/2).'./wnum;
+kh=k1/h0;
+
+V=omeg^2*(2*V0_w00+V1_w00);
+
+% computing psi^1
+
+Psiv1 =zeros(size(wmode));
+for jj = 1:nmod
+    for ii = 1:nmod
+        if (ii~=jj)
+            Psiv1(:,jj)=Psiv1(:,jj)+V(jj,ii)*wmode(:,ii)/((wnum(jj))^2 - (wnum(ii))^2);
+        end
+    end
+end
+DPsidz = dfdz_c(dz,wmode,ih);
+wmode_h =zeros(size(wmode));
+dpsi_h =zeros(size(wmode));
+for jj  = 1:nmod
+    dpsi_h(:,jj) =-DPsidz(:,jj).*z'+Psiv1(:,jj);
+    wmode_h(:,jj) =(-wmode(:,jj)/2 + dpsi_h(:,jj))/h0;
+end
+
+V0_w01 = CoefIntegrationPiecewise(ziDsc, Psiv1.' , repmat(V0.',1,nmod).*wmode, dz);
+V1_w01 = CoefIntegrationPiecewise(ziDsc, Psiv1.' , repmat(V1.',1,nmod).*wmode, dz);
+V2 = zeros(size(V0)); %2*z.^2.*(-d2c+3*(dc.^2)./c)./(d.*c.^3);
+V2_w00 = CoefIntegrationPiecewise(ziDsc, wmode.' , repmat(V2.',1,nmod).*wmode, dz);
+
+k2 = 3*wnum-k1.^2./wnum+omeg^2*(diag(V2_w00)/2+2*diag(V0_w01)-3*diag(V0_w00)+diag(V1_w01)).'./wnum;
+khh = k2/h0^2;
+
+Psiv2 =zeros(size(wmode));
+for jj = 1:nmod
+    for ii = 1:nmod
+        if (ii~=jj)
+            W = -4*wnum(jj)*(wnum(jj)+k1(jj))*V(jj,ii)/((wnum(jj))^2 - (wnum(ii))^2);
+            W = W + omeg^2*(4*V0_w01(jj,ii)+ 2*V0_w00(jj,ii) + 4*V1_w00(jj,ii) + V2_w00(jj,ii)+2*V1_w01(jj,ii));
+            Psiv2(:,jj)=Psiv2(:,jj)+W*wmode(:,ii)/((wnum(jj))^2 - (wnum(ii))^2);
+        end
+    end
+end
+
+DPsi1dz = dfdz_c(dz,Psiv1,ih);
+DDPsidz2 = dfdz_c(dz,DPsidz,ih);
+
+wmode_hh =zeros(size(wmode));
+dpsi_hh =zeros(size(wmode));
+
+for jj  = 1:nmod
+    
+    dpsi_hh(:,jj) =DDPsidz2(:,jj).*(z.^2)'+Psiv2(:,jj);
+    dpsi_hh(:,jj) =dpsi_hh(:,jj)+(3*DPsidz(:,jj)-2*DPsi1dz(:,jj)).*z';
+    wmode_hh(:,jj) = (3*wmode(:,jj)/4 + dpsi_hh(:,jj)-Psiv1(:,jj))/h0^2;
+
+end
+
+end
+
+======================================================================
+ФАЙЛ: ampl_alpha.m
+======================================================================
+
+close all
+clear variables
+clc
+
+set(0, 'DefaultAxesFontSize', 14, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+ranges = [50 150 270];
+
+load('NO_EDDY_ICS_400Hz');
+MAMPL_NE = MAMPLTL';
+ANGLES_NE = ALPHA';
+
+NEW_ANGLES_NE = [];
+x = linspace(0, size(ANGLES_NE,2) - 1, size(ANGLES_NE,2));
+x1 = linspace(0, size(ANGLES_NE,2) - 1, size(MAMPL_NE,2));
+for ii = 1:size(ANGLES_NE,1)
+    NEW_ANGLES_NE = [NEW_ANGLES_NE; interp1(x,ANGLES_NE(ii,:),x1)];
+end;
+NEW_ANGLES_NE = (180/pi)*NEW_ANGLES_NE;
+
+load('EDDY_ICS_400Hz');
+MAMPL = MAMPLTL';
+ANGLES = ALPHA';
+
+NEW_ANGLES = [];
+x = linspace(0, size(ANGLES,2) - 1, size(ANGLES,2));
+x1 = linspace(0, size(ANGLES,2) - 1, size(MAMPL,2));
+for ii = 1:size(ANGLES_NE,1)
+    NEW_ANGLES = [NEW_ANGLES; interp1(x,ANGLES_NE(ii,:),x1)];
+end;
+NEW_ANGLES = (180/pi)*NEW_ANGLES;
+
+count = ranges./2;
+for ii = count;
+figure;
+hold all;
+grid on;
+xlabel('\alpha_j(r_i)');
+ylabel('A_j(r_i)');
+plot(NEW_ANGLES(:,ii),MAMPL(:,ii),'-o', 'linewidth', 1.5);
+plot(NEW_ANGLES_NE(:,ii),MAMPL_NE(:,ii),'-*', 'linewidth', 1.5);
+legend('Eddy', 'No eddy');
+title([num2str(ii*2) ' km']);
+end;
+
+======================================================================
+ФАЙЛ: bath_profiles_rendering.m
+======================================================================
+
+close all
+clear variables
+clc
+
+nmod = 5;
+dz = 1;
+pFolder = 'Breeze_Kapl_geodes_draw/';
+
+set(0, 'DefaultAxesFontSize', 14, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+RamsData = LoadConfigRAMS(pFolder);
+
+
+% !to change: bathData(end,2) = last bath. point
+% only 1 bottom layer included
+
+MP.LayersData = [[0 1450 1450 1 1 0 0]; [RamsData.bath(end,2) 1450 RamsData.bParams(1,1) 1 RamsData.bParams(1,3) 0 0] ];
+
+% does it really work? does it take the last file?
+
+hydrFolder = [pFolder 'hydrology/'];
+fHydrList = '*.hydr';
+fHydrList = GetFiles([hydrFolder,fHydrList],'','ASC');
+
+DEP = [];
+num = size(fHydrList,2);
+%num = 43;
+%% dog-nail for reading hydrology files
+
+for ii = 1:num
+ b = dlmread([hydrFolder fHydrList(ii).name]);
+ DEP(ii) = floor(b(end,1))+1;
+end; 
+depth = [];
+
+dmax = floor(max(RamsData.bath(:,2)));
+
+new_depth = linspace(0, dmax , dmax + 1 );
+%r_orig(1) = 500;
+%r_orig(2) = 32283;
+%r_orig(3) = 70166;
+%r_orig(4) = 106966;
+%r_orig(5) = 136578;
+
+a = dlmread([pFolder 'bath.txt']);
+range = a(end,1);
+r_orig = linspace(0, range, num);
+
+max_d = ceil(max(DEP)) + 1;
+HYDRO = zeros(max_d, num);
+
+for ii = 1:num
+ hydro = dlmread([hydrFolder fHydrList(ii).name]);
+ HYDRO(1:DEP(ii), ii) = hydro(:,2);
+end;
+
+%% replacing zeros 
+
+for ii = 1:max_d
+  for jj = 1:num
+    if(HYDRO(ii,jj) == 0)
+       HYDRO(ii,jj) = HYDRO(ii - 1,jj);
+    end;
+  end;
+end;
+
+MP.LayersData(2,1) = floor(MP.LayersData(2,1));
+%% loading RAMS computations results
+
+%[~, dr, dzf, aFieldP] = ReadRamsBinary([pFolder 'results/']);
+rmax = RamsData.rmax;
+y = linspace(0, max_d-1 ,max_d);
+
+rstep = 100 ; %range in metres
+r = linspace(0, rmax, rmax/rstep);
+%rf = (0:size(aFieldP,2)-1)*dr;
+
+%% hydrology interpolating
+
+r1 = RamsData.bath(:,1);
+d1 = RamsData.bath(:,2);
+
+d = interp1(r1, d1, r);
+ for ii = 1:length(d)
+    if (isnan(d(ii)))
+        d(ii) = d(ii-1);
+    end;
+ end;
+RamsData.bath = [r' d'];
+
+[X, Y] = meshgrid(r_orig,y);
+
+Z = HYDRO;
+
+%% bath and hydrology drawing
+
+% figure;
+% subplot(2,5,1:5);
+% plot(r/1000,-d, 'linewidth', 1.5, 'color', 'red');
+% hold on;
+% grid on;
+% title('Bath relief along the track');
+% xlabel('Range, km');
+% ylabel('Depth, m');
+% for ii = 1:num
+% subplot(2,5,ii + 5);
+% hydro = dlmread([hydrFolder fHydrList(ii).name]);
+% plot(hydro(:,2), hydro(:,1), 'linewidth', 1.3);
+% title([ int2str(r_orig(ii)/1000) ' km ' ]);
+% xlabel('Sound speed, m/s');
+% xlim([1450 1525 ]);
+% ylabel('Depth, m');
+% set(gca, 'YDir', 'reverse');
+% grid on;
+% end;
+% 
+%% interpolation according to r size
+[X2, Y2] = meshgrid(r, new_depth);
+Z2 = interp2(X, Y, Z, X2, Y2);
+
+for ii = 2:size(Z2,2);
+      if (isnan(Z2(1,ii)))
+        Z2(:,ii) = Z2(:, ii - 1);
+      end;
+end;
+
+res = [];
+
+for kk = 1:dmax + 1;
+    for ii = 1:length(r_orig)
+     res(kk, ii) = r_orig(ii);
+    end;
+end;
+MAMPL = [];
+
+%% modes amplitudes' calculating
+% 
+% for ii = 1:length(r) - 1
+%     nzf = size(aFieldP,1);
+%     zf = (0:nzf-1)*dzf;
+%     dz = 0.2;
+%     z = 0:dz:zf(end);
+%     nz = length(z);    
+%     iyb = find(y>=d(ii),1,'first');
+%     Z2(iyb:end, ii) = 800;
+%  end;
+
+
+xline1 = [30 30];
+yline = [0 2000];
+xline2 = [40 40];
+xline3 = [270 270];
+
+figure;
+contourf(r/1000, new_depth, Z2, 15);
+%imagesc(r/1000, new_depth,Z2);
+set(gca, 'YDir', 'reverse');
+hold all;
+% for ii = 1:size(res, 2)
+%  plot(res(:,ii)/1000, new_depth, 'color', 'white', 'linewidth', 1.6);
+% plot(res(:,ii)/1000, new_depth, '--', 'color', 'black', 'linewidth', 1.6);
+% end;
+plot(2,174, '*', 'color', 'yellow','linewidth', 2.5, 'MarkerSize',19 );
+plot(2,174, '.', 'color', 'red', 'MarkerSize',16 );
+plot(250,300, 'rs','linewidth', 2.5, 'MarkerEdgeColor','g', 'MarkerFaceColor','y', 'color', 'red', 'MarkerSize',20  );
+plot(r/1000,d, 'linewidth', 1.5, 'color', 'white');
+plot(xline1, yline, 'linewidth', 1.5, 'color', 'white');
+plot(xline1, yline, '--', 'linewidth', 1.5, 'color', 'black');
+plot(xline2, yline, 'linewidth', 1.5, 'color', 'white');
+plot(xline2, yline, '--', 'linewidth', 1.5, 'color', 'black');
+%plot(xline3, yline, 'linewidth', 1.5, 'color', 'white');
+%plot(xline3, yline, '--', 'linewidth', 1.5, 'color', 'black');
+grid on;
+xlabel('Расстояние, км');
+ylim([0 2000])
+ylabel('Глубина, м');
+grid on;
+colorbar;
+caxis([1450 1520]);
+hold off;
+save('eddy_figure_step','r','new_depth','Z2','d');
+
+======================================================================
+ФАЙЛ: breeze/bath_hydr_making.m
+======================================================================
+
+close all
+clear variables
+clc
+
+x = 0:50:30000;
+L = 6000;
+h0 = 100;
+A = 5;
+h = h0 + A*sin(2*pi*x/L);
+
+figure
+plot(x, h, 'linewidth', 1.5, 'color', 'black')
+hold on
+set(gca, 'YDir', 'reverse')
+grid on
+xlabel('Расстояние, м')
+ylabel('Глубина, м')
+ylim([0 150])
+
+bath = [x' ceil(h)'];
+
+fid = fopen('bath.txt', 'w');
+fprintf(fid, '%i\t%.1f \n', bath');
+fclose(fid);
+
+%dlmwrite('bath.txt', bath, 'delimiter', '\t')
+
+z = 0:1:150;
+cw = 1500*ones(length(z), 1);
+hydr = [z' cw];
+
+dlmwrite('hydrology/0.hydr', hydr, 'delimiter', '\t', 'precision', '%.3f')
+dlmwrite('hydrology/20000.hydr', hydr, 'delimiter', '\t', 'precision', '%.3f')
+% 
+% c0 = 1500;
+% eps = 0.025;
+% B = 100;
+% z1 = 20;
+% eta = 2*(z - z1)./B;
+% cw1 = c0*(1 + eps*(eta + exp(-eta) - 1));
+% 
+% figure
+% plot(cw1, z, 'color', 'blue', 'linewidth', 1.7)
+% hold on
+% set(gca, 'YDir', 'reverse')
+% grid on
+% xlabel('Скорость звука, м/с')
+% ylabel('Глубина, м')
+% ylim([0 110])
+% 
+% 
+% dlmwrite('hydrology/0.hydr', hydr, 'delimiter', '\t', 'precision', '%.3f')
+% dlmwrite('hydrology/10000.hydr', hydr, 'delimiter', '\t', 'precision', '%.3f')
+
+======================================================================
+ФАЙЛ: breeze/hydrology/GetDirsOrFiles.m
+======================================================================
+
+function outputDir = GetDirsOrFiles(inputDirs, isdir, sortByValue, prefix, sortOrder)
+%GETDIRSORFILES Получить список файлов или папок с возможностью сортровки по значению
+% Пример использования GetDirs('c:\test\','DESC','F');
+% будут считаны все подпапки из папки 'c:\test\'. У этих папок будут удалены
+% все вхождения символа 'F' и затем будет отсортированный список по
+% убыванию.
+% Если необходимо просто считать папки без системных папок '.' '..'
+% используйте функцию без 2го и 3го параметров.
+% Первым параметром может быть как строка с указанием папки так и массив
+% структур типа dir
+
+%% Iniitialization
+	if(strcmp(sortOrder,'ASC')||strcmp(sortOrder,'ascend'))
+		sortOrder='ascend';
+	elseif(strcmp(sortOrder,'DESC')||strcmp(sortOrder,'descend'))
+		sortOrder='descend';
+	elseif(isempty(sortOrder))
+		sortOrder='ascend';
+	else
+		error(['second argument can has only ''ASC'', ''ascend'',''DESC''',...
+			' or ''descend'' values. Or let it empty']);
+	end
+
+	if(ischar(inputDirs))
+		inputDirs=dir(inputDirs);
+	elseif(~isstruct(inputDirs))
+		error('first input argument must be a string or a struct');
+	end
+
+	if(~isempty(prefix) && ~ischar(prefix))
+		error('third argument must be a string');
+	end
+
+%% Get values
+	values={};
+	indexes=[];
+	if(isdir)
+		for kk = 1:length(inputDirs);
+			if(inputDirs(kk).isdir && ~strcmp(inputDirs(kk).name,'.')...
+					&& ~strcmp(inputDirs(kk).name,'..'))
+				values{end+1}=inputDirs(kk).name;
+				indexes=[indexes, kk];
+			end
+		end
+	else
+		for kk = 1:length(inputDirs);
+			if(~inputDirs(kk).isdir && ~strcmp(inputDirs(kk).name,'.')...
+					&& ~strcmp(inputDirs(kk).name,'..'))
+				values{end+1}=inputDirs(kk).name;
+				indexes=[indexes, kk];
+			end
+		end
+	end
+
+%% Sorting
+	outputDir=[];
+	if(~sortByValue)
+		for kk = 1:length(indexes)
+			outputDir = [outputDir inputDirs(indexes(kk))];
+		end
+	else
+		[val, ind] =SortByValue(values,prefix,sortOrder);
+		for kk = 1:length(values)
+			outputDir = [outputDir inputDirs(indexes(ind(kk)))];
+		end
+	end
+end
+
+
+
+======================================================================
+ФАЙЛ: breeze/hydrology/GetFiles.m
+======================================================================
+
+function outputDir = GetFiles(inputDirs, prefix, sortOrder)
+%GETFILES Получить список файлов с возможностью сортировки по значению
+
+%% Initialization
+	if(nargin==1)
+		sortOrder='ASC';
+		prefix='';
+		sortByValue=0;
+	elseif(nargin==2)
+		sortOrder='ASC';
+		sortByValue=1;
+	elseif(nargin==3)
+		sortByValue=1;
+	else
+		error('unsupported numbers of input arguments');
+	end
+	
+%% Execute
+	outputDir = GetDirsOrFiles(inputDirs, 0, sortByValue, prefix, sortOrder);
+end
+
+
+
+======================================================================
+ФАЙЛ: breeze/hydrology/SortByValue.m
+======================================================================
+
+function [val,ind] = SortByValue(inputArr, prefix, sortOrder)
+%SORTBYVALUE Сортирует массив строковых ячеек по значению чисел внутри этого массива
+%	Функция предназначена для сортировки массивов строк, у которых имеется
+%	одинаковый префикс, за которым следует числовое значение. После
+%	числового значения возможно произвольное количество символов. Это
+%	необходимо например при считывании списка папок или файлов и
+%	необходимости их отсортировать не по алфавиту, а по значению числовых
+%	данных в названиях этих файлов или папок. На выходе функция выдает
+%	индексы отсортированного массива и соответствующие этим индексам числа,
+%	найденные в массиве.
+%
+%   inputArr	- входной массив строковых значений
+%	prefix		- префикс, строковое значения, которое предшествует
+%	числовому значению
+%	sortOrder	- направление сортировки, значения 'ascend' и 'descend'.
+%	Необязательный параметр
+%	val			- значения найденные для сортировки в массиве
+%	ind			- индексы, соответствующие отсортированному массиву
+%
+%Пример кода:
+%	%Зададим массив ячеек
+%	arr={'F1end1','F3end1','F2end2','F10','F20','F30'};
+%	%Массив имеет следующую структуру. Сперва идет префикс - символ 'F', за
+%	%ним следут числовое значение, а после числа идет произвольное количество
+%	%символов. Следует отсортировать этот массив по значению чисел
+%	%встречаемых в нем, т.е. по числам 1, 3, 2, 10, 20, 30. Следует отметить
+%	%что обычная сортровка по алфавиту дала бы сортировку в слудющем порядке
+%	%1, 10, 2, 20, 3, 30, что является не корректным.
+%	[val,ind]=SortByValue(arr,'F','ascend')
+
+	if(nargin<3||isempty(sortOrder))
+		sortOrder='ascend';
+	end
+	expr = [prefix,'(\d+)\s*'];
+	tok = regexp(inputArr, expr, 'tokens');
+	data=zeros(1,length(inputArr));
+	for ii=1:length(tok)
+		data(ii)=str2double(char(tok{ii}{1}));
+	end
+	[val,ind] = sort(data,sortOrder);
+end
+
+
+
+======================================================================
+ФАЙЛ: breeze/hydrology/TEST_vgr_Schultz.m
+======================================================================
+
+clc;
+clear variables;
+close all;
+
+cw = 1500;
+cb = 2000;
+rhob = 2;
+
+nInt = 6;
+
+
+Hydr = [ [ 0    1490];
+         [ 18   1490];
+         [ 36   1480];
+         [ 54   1465];
+         [ 72   1460];
+         [ 90   1460]];
+
+MP = [  Hydr(:,1) Hydr(:,2) Hydr(:,2) 1+0*Hydr(:,1) 1+0*Hydr(:,1)];
+MP(end,3) = cb;
+MP(end,5) = rhob;
+
+
+z = 0:2:600;
+
+freqs = 50:5:250;
+nmodmax = 5;
+vgrs(1:length(freqs),1:nmodmax) = 0;
+tic
+
+performc = 1;
+
+if performc
+    for ii = 1:length(freqs)
+        
+        freq1 = freqs(ii);
+        [wnum1, wmode1] = ac_modesr(z,MP,freq1);
+        
+        
+        vgr1 = ModesGroupVelocities(z,freq1,wnum1,wmode1,MP);
+        
+        vgrs(ii, 1:min(nmodmax,length(wnum1)) ) = vgr1(1:min(nmodmax,length(wnum1)));
+        
+    end;
+    toc
+    
+    dlmwrite('vgrs_matlab_thcline.txt',vgrs,'\t');
+else
+    
+    vgrs = dlmread('vgrs_matlab_thcline.txt');
+end;
+
+
+figure; 
+hold on;
+for ii = 1:nmodmax
+    
+    plot( freqs, vgrs(:,ii),'r:','linewidth',2 );
+end;
+
+R = 3500;
+
+dtimes = R./vgrs;
+dtimes(dtimes>100) = -1;
+
+dlmwrite('dtimes_synth_thcline.txt',[freqs.' dtimes],'\t');
+
+vgrs1 = dlmread('mgv.txt');
+
+for ii = 1:nmodmax
+    
+    plot( freqs, vgrs1(:,ii) );
+end;
+
+ylim([1250 1500]);
+
+error = norm( vgrs1(:,1:nmodmax) - vgrs(:,1:nmodmax) );
+disp(error);
+
+
+======================================================================
+ФАЙЛ: breeze/hydrology/Track_modes_mgv_full.m
+======================================================================
+
+close all;
+clear variables;
+clc;
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+
+R = 200000;
+alph = 0.11*pi/180;
+freq = 400;
+
+cw = 1500;
+cb =  2000;
+
+rhow = 1;
+rhob = 2;
+dz0 = 0.9;
+nmod = 5;
+
+%range1 = 44400;
+%range1 = 103600;
+%range1 = 133200;
+%range1 = 140600;
+
+fHydrList = '*.hydr';
+fHydrList = GetFiles([fHydrList],'','ASC');
+num = size(fHydrList,2);
+load('RANGES');
+VGM = zeros(nmod,num);
+
+%for kk = 1:num
+    for kk = 7:7
+
+disp(['Iteration ' num2str(kk) ' of ' num2str(num) ]);
+hydro = load([ int2str(RANGES(kk)) '.hydr' ]);
+MP.HydrologyData = hydro;
+
+% figure;
+% hold on;
+% plot(hydro(:,2), hydro(:,1));
+% set(gca, 'yDir', 'reverse');
+% xlabel('C_w, m/s');
+% ylabel('Depth, m');
+
+MP.LayersData = [[0    cw  cw  rhow    rhow]; 
+                        [MP.HydrologyData(end,1) cw  cb  rhow    rhob] ];
+
+
+%MP.HydrologyData = [ [0     1517];
+%                             [   20    1517];
+%                             [   30    1494];
+%                             [   40    1473];
+%                             [   60    1462];
+%                             [   65    1456]
+%                             [   100   1456]
+%                             ];                         
+
+
+%hd = dlmread('hydro/BGK_Svetlana/st1.txt');                        
+%MP.HydrologyData = hd;                        
+
+opts.nmod = nmod;
+opts.Hb = MP.HydrologyData(end,1) + 1;
+opts.Ngr = 3;
+opts.Tgr = 3;
+
+format long;
+tic
+[wnum, wmode] = ac_modesr(dz0,MP,freq,opts);
+disp(wnum.');
+toc
+
+z = dz0*(0:size(wmode,1)-1);
+
+%disp('Accuracy:');
+%disp(ModesAccuracyCheckPekeris(wnum,MP,freq));
+nmod = length(wnum);
+
+% figure;
+% hold all;
+% for ii=1:nmod
+%     
+%     plot( z, wmode(:,ii) );
+%     
+% end;
+
+% izs = find(z>=37,1,'first');
+% 
+% figure;
+% plot(1:nmod,abs(wmode(izs,:)));
+
+vgm1 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+disp(vgm1);
+VGM(:,kk) = vgm1';
+
+% figure;
+% hold all;
+% plot(1:nmod,vgm1);
+
+[zidsc, c, d] = MediaParamsToVectors(z,MP);
+cmin = min(MP.HydrologyData(:,2));
+
+ang_b1 = acos(  wnum/(  2*pi*freq/cmin  )  );
+ct = cmin./cos(ang_b1);
+
+zt1(1:nmod) = 0;
+for ii = 1:nmod
+    
+    izt = find(c<= ct(ii),1,'first');
+    
+    zt1(ii) = z(izt);
+end;
+save(['Breeze_' int2str(RANGES(kk))],'vgm1');
+
+end;
+
+save('Breeze_MGV', 'VGM','RANGES');
+
+%vgm = [vgm; vgm1];
+%range = [range; range1];
+
+% 
+% disp('turning depth = ');
+% disp(zt1);
+% 
+% Ls_all(1:nmod,1:2) = 0;
+% 
+% for ii = 1:nmod
+%     
+%     phi0 = ang_b1(ii);
+%     H = MP.LayersData(2,1) - zt1(ii);
+%     
+%     [thetas0, Ls] = wedge_estim_traj_length(alph,H,R,cmin,phi0);
+%     
+%     Ls_all(ii,1:2) = Ls;
+%     
+% end;
+% 
+% disp(Ls_all);                        
+% 
+% 
+% disp(Ls_all - R);                        
+% 
+% 
+% disp(Ls_all(:,2)./(vgm1.'));
+% 
+% 
+% 
+% dlmwrite('hydro/vg_L_st1.txt',[1:nmod; vgm1; (Ls_all -R).'],'delimiter','\t','precision',6);
+
+======================================================================
+ФАЙЛ: breeze/hydrology/vg_shelf.m
+======================================================================
+
+%close all;
+clear variables;
+clc;
+
+%MP.LayersData = [[0 1500 1500 1 1 0 0]; [5000 1500 1600 1 1 0 0] ];
+
+hfile = '18000.hydr';
+xx = dlmread(hfile);
+hs = 30:5:80;
+
+nh = length(hs);
+nm = 5;
+vgh(1:nh,1:nm) = 0;
+
+
+bath = dlmread('bath.txt');
+r = 0:100:19000;
+hr = interp1(bath(:,1),bath(:,2),r);
+
+for ii = 1:length(hs)
+    
+    h = hs(ii);
+    
+    MP.LayersData = [[0 1500 1500 1 1 0 0] ];
+    MP.HydrologyData = xx;
+    
+    freq = 400;
+    
+    cmin = min(xx(:,2));
+    k0 = 2*pi*freq/cmin;
+    
+    
+    
+    opts.Hb = h;
+    opts.Ngr = 3;
+    opts.BotBC = 'N';
+    opts.Tgr = 3;
+    opts.nmod = 0;
+    dz0 = 0.25;
+    
+    
+    
+    [wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+    mangles1 = 180*acos(wnum/k0)/pi;
+    z = dz0*(0:size(wmode,1)-1);
+    vgr1 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+    
+    
+    % opts.BotBC = 'D';
+    % [wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+    % mangles2 = 180*acos(wnum/k0)/pi;
+    % z = dz0*(0:size(wmode,1)-1);
+    % vgr2 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+    %
+    
+    
+    MP.LayersData = [
+        [0       1500    1500    1  1   0   0];
+        [h      1500    1800    1   1.8 0   0] ];
+    opts.Hb = 500;
+    opts.Ngr = 3;
+    opts.BotBC = 'D';
+    opts.Tgr = 3;
+    opts.nmod = -1;
+    [wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+    mangles3 = 180*acos(wnum/k0)/pi;
+    z = dz0*(0:size(wmode,1)-1);
+    vgr3 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+    
+    
+    vgh(ii,1:nm) = vgr3(1:nm);
+    
+%     figure;
+%     hold all;
+%     plot(mangles1);
+%     %plot(mangles2);
+%     plot(mangles3);
+%     xlim([1 8]);
+%     ylim([0 15]);
+%     
+%     
+%     figure;
+%     hold all;
+%     plot(vgr1);
+%     %plot(vgr2);
+%     plot(vgr3);
+%     xlim([1 8]);
+%     
+    
+end;    
+    
+figure;
+hold all;
+for ii = 1:nm
+    
+    vgr = interp1(hs,vgh(:,ii),hr);
+    
+    plot(r,vgr);
+    
+    
+end;
+set(gca, 'ColorOrder', circshift(get(gca, 'ColorOrder'), nm));    
+
+for ii = 1:nm
+    
+    vgr = interp1(hs,vgh(:,ii),hr);
+    
+    plot(r,r*0+mean(vgr),'linestyle','--');
+    
+    
+end;
+
+
+
+
+    
+
+======================================================================
+ФАЙЛ: breeze/hydrology/vg_shelf_sing.m
+======================================================================
+
+%close all;
+clear variables;
+clc;
+
+%MP.LayersData = [[0 1500 1500 1 1 0 0]; [5000 1500 1600 1 1 0 0] ];
+
+hfile = '0.hydr';
+xx = dlmread(hfile);
+h = 35;
+
+
+MP.LayersData = [[0 1500 1500 1 1 0 0] ];
+MP.HydrologyData = xx;
+
+freq = 400;
+
+cmin = min(xx(:,2));
+k0 = 2*pi*freq/cmin;
+
+
+
+opts.Hb = h;
+opts.Ngr = 3;
+opts.BotBC = 'N';
+opts.Tgr = 3;
+opts.nmod = 0;
+dz0 = 0.25;
+
+
+
+[wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+mangles1 = 180*acos(wnum/k0)/pi;
+z = dz0*(0:size(wmode,1)-1);
+vgr1 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+
+
+% opts.BotBC = 'D';
+% [wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+% mangles2 = 180*acos(wnum/k0)/pi;
+% z = dz0*(0:size(wmode,1)-1);
+% vgr2 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+% 
+
+
+MP.LayersData = [
+                           [0       1500    1500    1  1   0   0]; 
+                           [h      1500    1800    1   1.8 0   0] ];
+opts.Hb = 500;
+opts.Ngr = 3;
+opts.BotBC = 'D';
+opts.Tgr = 3;
+opts.nmod = -1;
+[wnum, wmode] = ac_modesr(dz0,MP,freq, opts );
+mangles3 = 180*acos(wnum/k0)/pi;
+z = dz0*(0:size(wmode,1)-1);
+vgr3 = ModesGroupVelocities(z,freq,wnum,wmode,MP);
+
+figure;
+hold all;
+plot(mangles1);
+%plot(mangles2);
+plot(mangles3);
+xlim([1 8]);
+ylim([0 15]);
+
+
+figure;
+hold all;
+plot(vgr1);
+%plot(vgr2);
+plot(vgr3);
+xlim([1 8]);
+                           
+
+
+
+
+
+
+======================================================================
+ФАЙЛ: effective_VGM.m
+======================================================================
+
+close all;
+clear variables;
+clc;
+
+set(0, 'DefaultAxesFontSize', 14, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+r = 240;
+
+load('modes_localisation_borders_no_eddy_kap400Hz');
+
+ZT1_NE = ZT1;
+ZT2_NE = ZT2;
+x = linspace(1, size(VGM,2), size(VGM,2));
+x1 = linspace(1, size(VGM,2), length(bath));
+y = linspace(1, size(VGM,1), size(VGM,1));
+[X,Y] = meshgrid(x,y);
+[X1,Y1] = meshgrid(x1,y);
+VGM1_NE = interp2(X, Y, VGM, X1,Y1);
+
+load('modes_localisation_borders_eddy_kap400Hz');
+VGM1 = interp2(X, Y, VGM, X1,Y1);
+
+k = length(bath)/(range/1000);
+r1 = floor(k*r);
+
+d = linspace(1, floor(bath(r1)), floor(bath(r1)));
+
+PROFILE = zeros(length(d),2);
+PROFILE_NE = zeros(length(d),2);
+PROFILE(:,1) = d;
+PROFILE_NE(:,1) = d;
+
+% for kk = 1:length(d)
+%     for ii = 1:size(VGM,1)
+%       if ((ZT1(ii,r1) <= d(kk))&&(ZT2(ii,r1) >= d(kk)))
+%           PROFILE(kk,2) = VGM1(ii,r1);
+%       end;
+%        if ((ZT1_NE(ii,r1) <= d(kk))&&(ZT2_NE(ii,r1) >= d(kk)))
+%           PROFILE_NE(kk,2) = VGM1_NE(ii,r1);
+%       end;
+%     end;
+% end;
+
+ZT_1 = ZT1(:,r1);
+ZT_2 = ZT2(:,r1);
+ZT_1_NE = ZT1_NE(:,r1);
+ZT_2_NE = ZT2_NE(:,r1);
+
+for kk = 1:length(d)
+%for kk = 245:245
+    ind1 = find(ZT_2 >= d(kk));
+    ind2 = find(ZT_1 <= d(kk));
+    ind3 = intersect(ind1,ind2);
+   
+    %ind3 = find((ind1.*ismember(ind1, ind2)), 1, 'first');
+    if(isempty(ind3))
+        PROFILE(kk,2) = 0;
+    else
+        PROFILE(kk,2) = VGM1(ind3(1),r1);
+    end;
+    
+    ind1_ne = find(ZT_2_NE >= d(kk));
+    ind2_ne = find(ZT_1_NE <= d(kk));
+    ind3_ne = intersect(ind1_ne,ind2_ne);
+    if(isempty(ind3_ne))
+        PROFILE_NE(kk,2) = 0;
+    else
+        PROFILE_NE(kk,2) = VGM1_NE(ind3_ne(1),r1);
+    end;
+    
+end;
+
+figure;
+hold all;
+grid on;
+plot(PROFILE(:,2),PROFILE(:,1), 'linewidth',1.5);
+plot(PROFILE_NE(:,2),PROFILE_NE(:,1),'--', 'linewidth',1.5);
+set(gca, 'YDir', 'reverse');
+legend('Eddy','No eddy');
+xlim([1462 1470]);
+xlabel('V_{eff},m/s');
+ylabel('Depth,m');
+
+======================================================================
+ФАЙЛ: filesearch.m
+======================================================================
+
+function files = filesearch(extension,startpath,recurse)
+%
+%  Search a specified path (recursively or non-recursively) for all instances of files with a specified extension.
+%  Full file names are returned in a cell array ('files').
+%
+%  FILES = FILESEARCH(EXTENSION,STARTPATH,1) searches for all instances of *.extension in the starting directory OR
+%          in any subdirectory beneath the starting directory.
+%  FILES = FILESEARCH(EXTENSION,STARTPATH,0) searches for all instances of *.extension in the starting directory ONLY,
+%          and excludes files in subdirectories.
+%  Examples:
+% 
+%  files = filesearch('txt','C:\WinNT',1)
+%  mfiles = filesearch('m','D:\Mfiles',0)
+%
+% Copyright Brett Shoelson, Ph.D. 
+% Shoelson Consulting
+% brett.shoelson@joslin.harvard.edu
+% 5/29/2001
+
+if nargin ~= 3
+	error('Requires 3 input arguments');
+end
+
+if recurse
+	files = {};
+	%Create string of recursive directories/subdirectories
+	paths = genpath(startpath);
+	%Find instances of the path separator
+	seplocs = findstr(paths,pathsep);
+	%Parse paths into individual (vertically catenated) directories
+	if ~isempty(seplocs)
+		directories = paths(1:seplocs(1)-1);
+		for i = 1:length(seplocs)-1
+			directories = strvcat(directories,paths(seplocs(i)+1:seplocs(i+1)-1));
+		end
+		%Search each directory for instances of *.extension, appending to current list
+		for i = 1:size(directories,1)
+			%Compile located files as vertically catenated strings
+			tmp = dir([deblank(directories(i,:)) '\*.' extension]);
+			if ~isempty(tmp),tmp = char(tmp.name);end
+			%Update files to reflect newly detected files. (Omit trailing blanks.)
+			for j = 1:size(tmp,1)
+				files{size(files,1)+1,1} = [deblank(directories(i,:)) '\' deblank(tmp(j,:))];
+			end
+		end
+	end
+else
+	files = {};
+	tmp = dir([startpath '\*.' extension]);
+	if ~isempty(tmp),tmp = char(tmp.name);end
+	for j = 1:size(tmp,1)
+		files{size(files,1)+1,1} = [startpath '\' deblank(tmp(j,:))];
+	end
+end
+
+======================================================================
+ФАЙЛ: odeo3.m
+======================================================================
+
+close all
+clear variables
+clc
+
+% решение ОДУ 3 - го порядка
+Y0 = [0; 2];
+[T,Y] = ode45(@fun,[0 1],Y0);
+plot(T,Y(:,1));
+
+function F = fun(x,y) % подфункция правой части системы
+F = [y(3); x.^2.*y(3) - x.*y(2) + y(1)];
+end
+
+======================================================================
+ФАЙЛ: old_MPFindDsc.m
+======================================================================
+
+function dscDepths = MPFindDsc(MediaParams)
+
+%syntax1: ziDsc = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities
+
+%syntax2: [ziDsc, c, d] = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities, sound speed and density vectors
+%(possibly having finite jumps at z in ziDsc)
+
+%syntax3: [ziDsc, c, d, h0] = MediaParamsToVectors(z,MediaParams) - construct array of
+%z-indices of media discontinuities, sound speed and density vectors
+%(possibly having finite jumps at z in ziDsc) and interface depths h0
+
+dscTol = 0.001;
+
+nMP = length(MediaParams(:,1));
+ddepths(1:nMP) = MediaParams(1:nMP,1);
+cm(1:nMP) = MediaParams(1:nMP,2);
+cp(1:nMP) = MediaParams(1:nMP,3);
+dm(1:nMP) = MediaParams(1:nMP,4);
+dp(1:nMP) = MediaParams(1:nMP,5);
+
+isDsc = ( (abs(cm-cp)>dscTol*cm) | (abs(dm-dp)>dscTol*dm) );
+dscDepths = ddepths(isDsc);
+
+
+======================================================================
+ФАЙЛ: sig_test.m
+======================================================================
+
+close all;
+clear all;
+clc;
+pFolder = 'TEST_flat/';
+
+set(0, 'DefaultAxesFontSize', 16, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial');
+
+% LOAD PULSE DATA
+xx = dlmread([pFolder 'ft.txt']);
+dt = xx(2,1)-xx(1,1);
+ft_s = xx(:,2); 
+% END PULSE DATA
+
+tau = 0.01;
+sig = 0.003;
+
+t = 0:dt:0.5;
+ft = (10^3)*(t-tau).^1.*exp( -(t-tau).^2/(sig^2) );
+ft_s = ft;
+
+ampl_tol = 0.1;
+
+
+% LOAD RAMS
+RamsData = LoadConfigRAMS(pFolder);
+cmax = max( RamsData.bParams(:,1) );
+% END LOAD RAMS
+
+nf = length(ft_s);
+Tf = dt*(nf-1);
+fs = 1/dt;
+
+figure;
+plot( dt*(0:nf-1),ft_s,'linewidth',1.5 );
+xlabel('t, s');
+ylabel('p(t), s');
+title('Source function (emitted signal)');
+grid on;
+
+NFFT = 2^nextpow2(nf);
+
+Spf = ifft(ft_s,NFFT);
+f = fs/2*linspace(0,1,NFFT/2+1);
+ampl_sp = max(abs(Spf));
+ind_f_last = find( abs( Spf(1:NFFT/2+1) ) > ampl_sp*ampl_tol,1,'last');
+disp('Upper bound of freq spectrum');
+disp(f(ind_f_last) );
+ind_f_first = find( abs( Spf(1:NFFT/2+1) ) > ampl_sp*ampl_tol,1,'first');
+disp('Lower bound of freq spectrum');
+disp(f(ind_f_first) );
+
+figure;
+plot(f, abs(Spf(1:NFFT/2+1)),'linewidth',2,'color','black' );
+grid on;
+xlabel('f, Hz');
+title('Frequency spectrum of the source function','linewidth',1.5);
+xlim([0 f(ind_f_last)]);
+
+
+
+dlmwrite('ft.txt',[t.' ft.'],'delimiter','\t','precision',8);
+
+
+======================================================================
+ФАЙЛ: tl_comparison.m
+======================================================================
+
+close all
+clear variables
+clc
+
+figure
+subplot(2,1,1)
+load('tl_line_5')
+plot(range/1000, smooth(TL_z,500), 'color', 'red')
+hold on
+load('tl_line_30')
+plot(range/1000, smooth(TL_z,500),'--', 'color', 'black')
+load('tl_line_45')
+plot(range/1000, smooth(TL_z,500), 'color', 'blue')
+grid on
+xlabel('Расстояние, км')
+ylabel('Потери на распространение, дБ')
+title('Глубина 50 м')
+ylim([-75 -55])
+xlim([0 30])
+legend('A = 5', 'A = 30', 'A = 45')
+subplot(2,1,2)
+a = dlmread('breeze/bath.txt');
+x = a(:,1);
+h = a(:,2);
+plot(x, h, 'linewidth', 1.5, 'color', 'black')
+hold on
+set(gca, 'YDir', 'reverse')
+grid on
+xlabel('Расстояние, м')
+ylabel('Глубина, м')
+ylim([70 130])
+
+
+======================================================================
+ФАЙЛ: vgm_comparison.m
+======================================================================
+
+close all;
+clear variables;
+clc;
+
+set(0, 'DefaultAxesFontSize', 14, 'DefaultAxesFontName', 'Arial');
+set(0, 'DefaultTextFontSize', 16, 'DefaultTextFontName', 'Arial'); 
+
+load('modes_localisation_borders_no_eddy400Hz');
+VGM_NE = VGM;
+
+load('modes_localisation_borders_eddy400Hz');
+x2 = linspace(0,311, 310);
+x1 = linspace(0,311,43);
+
+figure;
+hold all; 
+grid on; 
+plot(x2,interp1(x1, VGM(1,:), x2),'--','linewidth',1.5,'color','blue');
+plot(x2,interp1(x1, VGM(15,:), x2),'--','linewidth',1.5,'color','red');
+plot(x2,interp1(x1, VGM(25,:), x2),'--','linewidth',1.5, 'color', 'green');
+plot(x2,interp1(x1, VGM(35,:), x2),'--','linewidth',1.5, 'color', 'black');
+plot(x2,interp1(x1, VGM_NE(1,:), x2),'linewidth',1.5,'color','blue');
+plot(x2,interp1(x1, VGM_NE(15,:), x2),'linewidth',1.5,'color','red');
+plot(x2,interp1(x1, VGM_NE(25,:), x2),'linewidth',1.5, 'color', 'green');
+plot(x2,interp1(x1, VGM_NE(35,:), x2),'linewidth',1.5, 'color', 'black');
+
+ylabel('V_{gr}, m/s');
+xlabel('Range,km');
+xlim([0 310]);
+ylim([1470 1475]);
+legend('1st mode', '15th mode', '25th mode', '35th mode');
